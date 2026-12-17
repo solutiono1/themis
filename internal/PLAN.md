@@ -14,29 +14,22 @@
 
 ---
 
-## Phase 1: Core Engine, PQC Sealing & Domain Pipeline *(Next)*
-- [ ] **1.1 PQC Hybrid Engine (`backend/app/pqc/` + Node `@noble/post-quantum` bridge):**
-  - [ ] Implement canonical JSON serializer + SHA-256 digest computation.
-  - [ ] Implement `Ed25519` + `ML-DSA-65` (FIPS 204) keypair generation, dossier signing, and verification.
-  - [ ] Implement `ML-KEM-768` (FIPS 203) + `HKDF-SHA256` + `AES-256-GCM` payload vault encapsulation & decryption.
-  - [ ] Write `pytest` tests verifying valid seals pass, 1-byte tampering fails, and vault round-trip decrypts cleanly.
-- [ ] **1.2 Domain Schemas & Case Storage (`backend/app/models/`, `backend/app/storage/`):**
-  - [ ] Define `ShipmentAuditInput` (supplier, domain, origin/dest ports, invoice/BoL docs, inspection photos, policy flags) & `ClaimAuditInput` (claim ID, incident date/location, claimed cause, damage photos, repair invoice).
-  - [ ] Define `SubnetResult` (`subnet_id`, `mode: live|fallback`, `latency_ms`, `confidence`, `findings`, `raw_digest`, `estimated_usd_cost`) & `ThemisDossier`.
-  - [ ] Implement SQLite case + dossier store (`cases` & `dossiers` tables) + upload validation (MIME allowlist, 10 MB limit).
-- [ ] **1.3 Orchestrator, Adjudicator & Honest Fallback Fixtures (`backend/app/engine/`, `backend/app/subnets/`):**
-  - [ ] Build async `SubnetAdapter` base class with timeout circuit-breaker (`asyncio.gather(..., return_exceptions=True)`).
-  - [ ] Build all 7 adapter skeletons with realistic deterministic **fallback mode** (for offline/no-key testing, always explicitly flagged `mode: "fallback"`):
-    - `SN114` SOMA/Bitts (context compression on large docs)
-    - `SN34` BitMind (image/document AI-tampering score)
-    - `SN4` Targon (TEE confidential invoice/BoL parsing)
-    - `SN64` Chutes (VLM damage inventory, HS code & arithmetic audit)
-    - `SN22` Desearch (live web/incident/supplier corroboration)
-    - `SN13` Data Universe (social/adverse-media fraud sweep)
-    - `SN45` AlphaRidge (port/trade/commodity disruption signal)
-  - [ ] Build deterministic + evidence-weighted Adjudication Engine (outputs `APPROVE` / `HOLD_FOR_REVIEW` / `ESCALATE_SIU` / `REJECT` + fraud flags + cost savings vs. Web2 baseline).
-  - [ ] Expose REST endpoints: `POST /api/v1/audit/shipment`, `POST /api/v1/audit/claim`, `GET /api/v1/cases`, `GET /api/v1/cases/{id}`, `POST /api/v1/verify`, plus sample demo packets (`GET /api/v1/demos`).
-  - [ ] Write full Phase 1 `pytest` suite covering both workflows end-to-end.
+## Phase 1: Core Engine, PQC Sealing & Domain Pipeline *(DONE — Dec 17)*
+- [x] **1.1 PQC Hybrid Engine (`backend/app/pqc/` + Node `@noble/post-quantum` bridge):**
+  - [x] Implement canonical JSON serializer + SHA-256 digest computation.
+  - [x] Implement `Ed25519` + `ML-DSA-65` (FIPS 204) keypair generation, dossier signing, and verification.
+  - [x] Implement `ML-KEM-768` (FIPS 203) + `HKDF-SHA256` + `AES-256-GCM` payload vault encapsulation & decryption.
+  - [x] Write `pytest` tests verifying valid seals pass, 1-byte tampering fails, and vault round-trip decrypts cleanly.
+- [x] **1.2 Domain Schemas & Case Storage (`backend/app/models/`, `backend/app/storage/`):**
+  - [x] Define `ShipmentAuditInput` & `ClaimAuditInput`.
+  - [x] Define `SubnetResult` (`subnet_id`, `mode: live|fallback`, `latency_ms`, `confidence`, `findings`, `raw_digest`, `estimated_usd_cost`) & `ThemisDossier`.
+  - [x] Implement SQLite case + dossier store (`dossiers` table) + upload validation (MIME allowlist, 10 MB limit).
+- [x] **1.3 Orchestrator, Adjudicator & Honest Fallback Fixtures (`backend/app/engine/`, `backend/app/subnets/`):**
+  - [x] Build async `SubnetAdapter` base class with timeout circuit-breaker (`asyncio.gather(..., return_exceptions=True)`).
+  - [x] Build all 7 adapter skeletons with realistic deterministic **fallback mode** (plus `SN34` & `SN64` live HTTP hooks ready for keys).
+  - [x] Build deterministic + evidence-weighted Adjudication Engine (`APPROVE` / `HOLD_FOR_REVIEW` / `ESCALATE_SIU` / `REJECT` + fraud flags + cost savings vs. Web2 baseline).
+  - [x] Expose REST endpoints: `/api/v1/audit/shipment`, `/api/v1/audit/claim`, `/api/v1/cases`, `/api/v1/cases/{id}`, `/api/v1/verify`, `/api/v1/demos`, `/api/v1/demos/{id}/run`.
+  - [x] Write full Phase 1 `pytest` suite (`5 passed`).
 
 ---
 

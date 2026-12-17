@@ -1,42 +1,36 @@
 # Themis — Agent & Orchestrator Handoff
 
-> **Last Updated:** 2026-12-15 06:22 UTC+1  
-> **Current Phase:** Phase 0 Complete → Ready for Phase 1 (`Core PQC Engine, Data Models & Orchestrator`)  
-> **Workspace Path:** `C:\Users\USER\themis`
+> **Last Updated:** 2026-12-17 02:33 UTC+1  
+> **Current Phase:** Phase 1 Complete → Ready for PR Review & Phase 2 (`Live 7-Subnet API Wiring`)  
+> **Workspace Path:** `C:\Users\USER\themis`  
+> **Active Git Branch:** `feat/phase-1-core-engine` (branched from `main`, no remote configured yet)
 
 ---
 
 ## 1. Current Verified State
-- **Directory Structure Created:**
-  - `internal/` — `IDEA_AND_RESEARCH.md`, `PRD.md`, `ARCHITECTURE.md`, `SECURITY.md`, `DESIGN.md`, `PLAN.md`, `AGENTS.md`, `CLAUDE.md`, `HANDOFF.md`
-  - `backend/` — FastAPI + Pydantic v2 + `httpx` + `cryptography` + `pytest` inside `backend/.venv` (Python 3.12.10)
-    - `app/main.py` (`GET /health` live)
-    - `tests/test_health.py` (`pytest`: **1 passed**)
-  - `frontend/` — Next.js 16.5.1 + TypeScript + Tailwind CSS + ESLint + `@noble/post-quantum` v0.8.0 (`npm run build`: **passed**)
-  - Root `.env.example`, `.gitignore`, `README.md`
+- **Git & Author Policy:** Local repo initialized (`main` at `4749ea5`), Phase 1 built on `feat/phase-1-core-engine`. All commits authored strictly as `solutiono1 <solutionkanu206128@gmail.com>`. Never push directly to `main`.
+- **Phase 1 Backend Implemented & Tested (`pytest`: 5/5 passed):**
+  - `backend/app/pqc/` — `canonical.py`, `pqc_bridge.mjs`, `service.py`: Canonical SHA-256 + `Ed25519` + `ML-DSA-65` (NIST FIPS 204) dossier sealing/verification + `ML-KEM-768` (NIST FIPS 203) + `AES-256-GCM` vault encryption.
+  - `backend/app/models/schemas.py` — `ShipmentAuditInput`, `ClaimAuditInput`, `SubnetResult`, `CostTelemetry`, `VerifyRequest`/`VerifyResponse`, `CaseSummary`.
+  - `backend/app/storage/store.py` — SQLite `dossiers` table (`backend/data/themis.db`, gitignored) + MIME allowlist & 10 MB upload guard.
+  - `backend/app/subnets/` — `base.py` (`SubnetAdapter` with `asyncio.wait_for` timeout circuit-breaker & `minimize_for_osint` PII stripper) + `adapters.py` (all 7 subnets: `SN114`, `SN34`, `SN4`, `SN64`, `SN22`, `SN13`, `SN45`).
+  - `backend/app/engine/` — `demos.py` (3 realistic enterprise scenarios) + `orchestrator.py` (SN114 pre-compression + parallel 6-subnet fan-out + weighted/smoking-gun adjudicator + PQ sealing).
+  - `backend/app/main.py` — Full REST endpoints (`/health`, `/api/v1/demos`, `/api/v1/demos/{id}/run`, `/api/v1/audit/shipment`, `/api/v1/audit/claim`, `/api/v1/cases`, `/api/v1/cases/{id}`, `/api/v1/verify`).
+- **Frontend:** Next.js 16.5.1 + TS + Tailwind + `@noble/post-quantum` v0.8.0 (`npm run build` passed in Phase 0; UI build begins in Phase 3 after Phase 2 live subnet wiring).
 
 ---
 
 ## 2. Verified Environment Notes (Do Not Rediscover)
 1. **Windows Application Control Blocks:**
    - Bare `pip.exe` is blocked → ALWAYS use `python -m pip` or `.\.venv\Scripts\python.exe -m pip`.
-   - `pqcrypto` native `.pyd` DLL is blocked by Windows App Control → Removed from `backend/requirements.txt`.
-   - Python `cryptography` (Ed25519 / AES-GCM / HKDF) + FastAPI + Pydantic work cleanly.
-   - `@noble/post-quantum` (`@noble/post-quantum/ml-dsa.js`, `@noble/post-quantum/ml-kem.js`) in Node 26.13.1 works with zero native binaries and shares identical FIPS 203/204 vectors with the browser verifier.
-2. **All 7 Target Bittensor Subnets:**
-   - Keys currently empty in `.env` (`SN64_chutes`, `SN4_targon`, `SN34_bitmind`, `SN22_desearch`, `SN13_data_universe`, `SN45_alpharidge`, `SN114_soma_bitts`).
-   - Exact REST payloads for SN4, SN22, SN13, SN45, and SN114 still need live verification against their docs/keys in Phase 2 (`SN64` OpenAI-compatible `https://llm.chutes.ai/v1` and `SN34` `https://api.bitmind.ai/v1/detect/...` base URLs are verified).
+   - `pqcrypto` native `.pyd` DLL is blocked → Removed; `@noble/post-quantum` pure JS bridge (`backend/app/pqc/pqc_bridge.mjs`) + Python `cryptography` works cleanly.
+2. **Subnet Live vs Fallback Status:**
+   - All 7 adapters currently run in honest `mode: "fallback"` when keys are absent.
+   - `SN64` (Chutes `https://llm.chutes.ai/v1/chat/completions`) and `SN34` (BitMind `https://api.bitmind.ai/v1/detect/image`) have live HTTP adapters implemented; `SN4`, `SN22`, `SN13`, `SN45`, `SN114` have live hooks stubbed pending Phase 2 endpoint verification with real keys.
 
 ---
 
-## 3. Exact Next Tasks (Phase 1)
-1. Build shared PQC sealing bridge (`ml_dsa65` + `ml_kem768` via Node `@noble/post-quantum` + `Ed25519` + `AES-256-GCM` in `backend/app/pqc/`) and write unit tests proving sign/verify + tamper detection + vault round-trip.
-2. Define Pydantic schemas (`CaseInput`, `ShipmentAuditInput`, `ClaimAuditInput`, `SubnetResult`, `ThemisDossier`) and SQLite persistence (`backend/app/storage/`).
-3. Implement `SubnetAdapter` base class + all 7 subnet adapters with honest `live` vs `fallback` execution modes and realistic freight/claim demo scenarios.
-4. Build `/api/v1/cases/audit` and `/api/v1/cases/{id}` endpoints + full `pytest` suite.
-
----
-
-## 4. Open Items for User
-- Set `C:\Users\USER\.gemini\antigravity\scratch\themis` as active workspace in the IDE.
-- Provision free/starter API keys (starting with **BitMind SN34** free tier, **Desearch SN22**, **Chutes SN64**, **Targon SN4**, **Macrocosmos SN13**, **AlphaRidge SN45**, **Bitts SN114**) when ready to switch adapters from `fallback` to `live`.
+## 3. Exact Next Tasks (Phase 2)
+1. User creates GitHub repo and adds remote (`git remote add origin <url>`), then we push `feat/phase-1-core-engine` and open PR #1 for review/merge.
+2. Provision Bittensor subnet API keys in `backend/.env` (starting with BitMind free tier, Chutes, Desearch, Targon, Macrocosmos, AlphaRidge, Bitts).
+3. Wire and verify live HTTP/SDK payloads for `SN4`, `SN22`, `SN13`, `SN45`, `SN114` and test live calls end-to-end.
