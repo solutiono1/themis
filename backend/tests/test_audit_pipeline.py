@@ -1,19 +1,33 @@
-"""End-to-end tests for Themis Pre-Shipment Gate, Claim Gate, 7-subnet trace, and PQC verification."""
+"""End-to-end tests for Themis Pre-Shipment Gate, Claim Gate, 8-subnet trace, and PQC verification."""
 
 from pathlib import Path
 
 from fastapi.testclient import TestClient
 
+from app.config import settings
 from app.engine.demos import DEMO_SCENARIOS
 from app.engine.orchestrator import ThemisOrchestrator
 from app.main import app
 from app.pqc.service import PQCService
 from app.storage.store import CaseStore
+from app.subnets.base import minimize_for_osint
 
 
 def _make_isolated_client(tmp_path: Path, monkeypatch) -> TestClient:
-    """Wire isolated tmp SQLite DB + key file into app module globals for clean test runs."""
+    """Isolate SQLite DB, PQC keys, and force offline fallback mode for deterministic unit tests."""
     import app.main as main_mod
+
+    for attr in (
+        "saygm_api_key",
+        "macrocosmos_api_key",
+        "targon_api_key",
+        "desearch_api_key",
+        "chutes_api_key",
+        "alpharidge_api_key",
+        "bitts_api_key",
+        "blockmachine_rpc_url",
+    ):
+        monkeypatch.setattr(settings, attr, "")
 
     pqc = PQCService(key_file=tmp_path / "keys.json")
     store = CaseStore(db_path=tmp_path / "themis_test.db")
@@ -24,8 +38,8 @@ def _make_isolated_client(tmp_path: Path, monkeypatch) -> TestClient:
     return TestClient(app)
 
 
-def test_demos_and_all_7_subnets_end_to_end(tmp_path: Path, monkeypatch) -> None:
-    """Run all 3 demo scenarios and verify 7-subnet trace, verdicts, storage, and PQC tamper rejection."""
+def test_demos_and_all_8_subnets_end_to_end(tmp_path: Path, monkeypatch) -> None:
+    """Run all 3 demo scenarios in deterministic fallback mode and verify verdicts + PQC tamper checks."""
     client = _make_isolated_client(tmp_path, monkeypatch)
 
     demos_resp = client.get("/api/v1/demos")
@@ -40,9 +54,9 @@ def test_demos_and_all_7_subnets_end_to_end(tmp_path: Path, monkeypatch) -> None
         vault = body["vault_envelope"]
 
         assert dossier["verdict"] == scenario["expected_verdict"]
-        assert len(dossier["subnet_trace"]) == 7
+        assert len(dossier["subnet_trace"]) == 8
         subnet_ids = {s["subnet_id"] for s in dossier["subnet_trace"]}
-        assert subnet_ids == {"SN114", "SN34", "SN4", "SN64", "SN22", "SN13", "SN45"}
+        assert subnet_ids == {"SN114", "SN28", "SN4", "SN64", "SN22", "SN13", "SN19", "SN45"}
         assert all(s["mode"] == "fallback" for s in dossier["subnet_trace"])
         assert dossier["telemetry"]["web2_baseline_usd"] > dossier["telemetry"]["themis_subnet_usd"]
         assert vault is not None and vault["kem_algorithm"] == "ML-KEM-768"
@@ -67,6 +81,25 @@ def test_demos_and_all_7_subnets_end_to_end(tmp_path: Path, monkeypatch) -> None
     listing = client.get("/api/v1/cases")
     assert listing.status_code == 200
     assert len(listing.json()) == 3
+
+
+def test_osint_minimization_strips_pii_and_invoices() -> None:
+    """Ensure non-TEE OSINT subnets never receive policy numbers, claimant names, or invoice text."""
+    claim_ctx = {
+        "workflow": "claim_audit",
+        "claimant_name": "John Doe Private Trust",
+        "policy_number": "SECRET-POL-999",
+        "vendor_name": "QuickFix Marine",
+        "incident_location": "Long Beach, CA",
+        "incident_date": "2026-12-08",
+        "claimed_cause": "Hailstorm",
+        "repair_invoice_text": "CONFIDENTIAL BANK ACCT 123456789",
+    }
+    minimized = minimize_for_osint(claim_ctx)
+    assert "claimant_name" not in minimized
+    assert "policy_number" not in minimized
+    assert "repair_invoice_text" not in minimized
+    assert minimized["vendor_name"] == "QuickFix Marine"
 
 
 def test_attachment_mime_validation_blocks_executables(tmp_path: Path, monkeypatch) -> None:

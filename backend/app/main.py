@@ -23,7 +23,7 @@ from app.storage.store import CaseStore
 app = FastAPI(
     title="Themis Verification Engine",
     description="Post-Quantum Verifiable Trade, Cargo & Claim Intelligence powered by Bittensor Subnets",
-    version="0.1.0",
+    version="0.2.0",
 )
 
 app.add_middleware(
@@ -43,11 +43,12 @@ _orchestrator = ThemisOrchestrator(pqc=_pqc_service, store=_case_store)
 async def health() -> dict[str, Any]:
     """Return service health and configured subnet mode summary (no secrets exposed)."""
     configured_subnets = {
-        "SN64_chutes": bool(settings.chutes_api_key),
-        "SN4_targon": bool(settings.targon_api_key),
-        "SN34_bitmind": bool(settings.bitmind_api_key),
-        "SN22_desearch": bool(settings.desearch_api_key),
+        "SN28_saygm": bool(settings.saygm_api_key),
         "SN13_data_universe": bool(settings.macrocosmos_api_key),
+        "SN4_targon": bool(settings.targon_api_key),
+        "SN19_blockmachine": bool(settings.blockmachine_rpc_url),
+        "SN22_desearch": bool(settings.desearch_api_key),
+        "SN64_chutes": bool(settings.chutes_api_key),
         "SN45_alpharidge": bool(settings.alpharidge_api_key),
         "SN114_soma_bitts": bool(settings.bitts_api_key),
     }
@@ -78,7 +79,7 @@ async def run_demo(scenario_id: str) -> dict[str, Any]:
 
 @app.post("/api/v1/audit/shipment")
 async def audit_shipment(payload: ShipmentAuditInput) -> dict[str, Any]:
-    """Run Workflow 1: Pre-Shipment & Customs Gate across 7 Bittensor subnets + PQC seal."""
+    """Run Workflow 1: Pre-Shipment & Customs Gate across Bittensor subnets + PQC seal."""
     try:
         return await _orchestrator.run_shipment_audit(payload)
     except ValueError as exc:
@@ -87,7 +88,7 @@ async def audit_shipment(payload: ShipmentAuditInput) -> dict[str, Any]:
 
 @app.post("/api/v1/audit/claim")
 async def audit_claim(payload: ClaimAuditInput) -> dict[str, Any]:
-    """Run Workflow 2: Cargo & Damage Claim Adjudication across 7 subnets + PQC seal."""
+    """Run Workflow 2: Cargo & Damage Claim Adjudication across Bittensor subnets + PQC seal."""
     try:
         return await _orchestrator.run_claim_audit(payload)
     except ValueError as exc:
