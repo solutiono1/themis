@@ -7,6 +7,8 @@ import time
 from abc import ABC, abstractmethod
 from typing import Any
 
+import httpx
+
 from app.config import settings
 from app.models.schemas import SubnetResult
 from app.pqc.canonical import canonicalize_payload, sha256_hex
@@ -63,17 +65,29 @@ class SubnetAdapter(ABC):
         error_note: str | None = None
 
         if self.has_live_key():
-            try:
-                raw = await asyncio.wait_for(
-                    self.execute_live(context),
-                    timeout=settings.themis_subnet_timeout_seconds,
-                )
-                mode = "live"
-            except Exception as exc:
-                error_note = f"Live call degraded ({type(exc).__name__}): {exc}"
-                raw = self.execute_fallback(context)
-                mode = "fallback"
-                status = "degraded"
+            for attempt in range(3):
+                try:
+                    raw = await asyncio.wait_for(
+                        self.execute_live(context),
+                        timeout=settings.themis_subnet_timeout_seconds,
+                    )
+                    mode = "live"
+                    error_note = None
+                    break
+                except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
+                    if attempt < 2:
+                        await asyncio.sleep(0.8 * (attempt + 1))
+                        continue
+                    error_note = f"Live call degraded ({type(exc).__name__}): {exc}"
+                    raw = self.execute_fallback(context)
+                    mode = "fallback"
+                    status = "degraded"
+                except Exception as exc:
+                    error_note = f"Live call degraded ({type(exc).__name__}): {exc}"
+                    raw = self.execute_fallback(context)
+                    mode = "fallback"
+                    status = "degraded"
+                    break
         else:
             raw = self.execute_fallback(context)
 

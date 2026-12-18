@@ -1,36 +1,42 @@
 # Themis — Agent & Orchestrator Handoff
 
-> **Last Updated:** 2026-12-17 02:33 UTC+1  
-> **Current Phase:** Phase 1 Complete → Ready for PR Review & Phase 2 (`Live 7-Subnet API Wiring`)  
+> **Last Updated:** 2026-12-18 23:49 UTC+1  
+> **Current Phase:** Phase 2 Complete → Ready for PR #1 & #2 Review and Phase 3 (`Next.js Workbench & Browser PQC Verifier`)  
 > **Workspace Path:** `C:\Users\USER\themis`  
-> **Active Git Branch:** `feat/phase-1-core-engine` (branched from `main`, no remote configured yet)
+> **Active Git Branch:** `feat/phase-2-live-subnets` (branched from `feat/phase-1-core-engine`)
 
 ---
 
 ## 1. Current Verified State
-- **Git & Author Policy:** Local repo initialized (`main` at `4749ea5`), Phase 1 built on `feat/phase-1-core-engine`. All commits authored strictly as `solutiono1 <solutionkanu206128@gmail.com>`. Never push directly to `main`.
-- **Phase 1 Backend Implemented & Tested (`pytest`: 5/5 passed):**
-  - `backend/app/pqc/` — `canonical.py`, `pqc_bridge.mjs`, `service.py`: Canonical SHA-256 + `Ed25519` + `ML-DSA-65` (NIST FIPS 204) dossier sealing/verification + `ML-KEM-768` (NIST FIPS 203) + `AES-256-GCM` vault encryption.
-  - `backend/app/models/schemas.py` — `ShipmentAuditInput`, `ClaimAuditInput`, `SubnetResult`, `CostTelemetry`, `VerifyRequest`/`VerifyResponse`, `CaseSummary`.
-  - `backend/app/storage/store.py` — SQLite `dossiers` table (`backend/data/themis.db`, gitignored) + MIME allowlist & 10 MB upload guard.
-  - `backend/app/subnets/` — `base.py` (`SubnetAdapter` with `asyncio.wait_for` timeout circuit-breaker & `minimize_for_osint` PII stripper) + `adapters.py` (all 7 subnets: `SN114`, `SN34`, `SN4`, `SN64`, `SN22`, `SN13`, `SN45`).
-  - `backend/app/engine/` — `demos.py` (3 realistic enterprise scenarios) + `orchestrator.py` (SN114 pre-compression + parallel 6-subnet fan-out + weighted/smoking-gun adjudicator + PQ sealing).
-  - `backend/app/main.py` — Full REST endpoints (`/health`, `/api/v1/demos`, `/api/v1/demos/{id}/run`, `/api/v1/audit/shipment`, `/api/v1/audit/claim`, `/api/v1/cases`, `/api/v1/cases/{id}`, `/api/v1/verify`).
-- **Frontend:** Next.js 16.5.1 + TS + Tailwind + `@noble/post-quantum` v0.8.0 (`npm run build` passed in Phase 0; UI build begins in Phase 3 after Phase 2 live subnet wiring).
+- **Git & PR Status:**
+  - `main` (`4749ea5`) — Phase 0 baseline
+  - PR #1 (`feat/phase-1-core-engine` → `main`) — Open, awaiting user merge approval
+  - PR #2 (`feat/phase-2-live-subnets` → `feat/phase-1-core-engine`) — Phase 2 live subnet integrations
+- **Backend Tests (`pytest`: 6/6 passed):**
+  - `tests/test_health.py`, `tests/test_pqc.py`, `tests/test_audit_pipeline.py` (includes PII minimization check + all 8 subnet trace verification).
+- **Live End-to-End Smoke Test Verified:**
+  - **4 Subnets Live (`HTTP 200`):** `SN28 SayGM` (Phala TEE + vision), `SN13 Data Universe` (HTTP/2 X stream), `SN4 Targon` (`/tha/v3/orgs` + `/region`), `SN19 Blockmachine` (keyless Finney block anchor, e.g. `#9,752,764`).
+  - **2 Subnets Ready (need optional credits):** `SN22 Desearch` (`HTTP 402`, free $20 community credits available), `SN64 Chutes` (`HTTP 402`).
+  - **2 Deterministic Subnets:** `SN114 SOMA/Bitts` compressor, `SN45 AlphaRidge` corridor feed.
+  - **PQC Verification:** `Ed25519` + `ML-DSA-65` + `SHA-256` verified `True` on live-assembled dossier.
 
 ---
 
-## 2. Verified Environment Notes (Do Not Rediscover)
+## 2. Verified Environment & API Quirks (Do Not Rediscover)
 1. **Windows Application Control Blocks:**
-   - Bare `pip.exe` is blocked → ALWAYS use `python -m pip` or `.\.venv\Scripts\python.exe -m pip`.
-   - `pqcrypto` native `.pyd` DLL is blocked → Removed; `@noble/post-quantum` pure JS bridge (`backend/app/pqc/pqc_bridge.mjs`) + Python `cryptography` works cleanly.
-2. **Subnet Live vs Fallback Status:**
-   - All 7 adapters currently run in honest `mode: "fallback"` when keys are absent.
-   - `SN64` (Chutes `https://llm.chutes.ai/v1/chat/completions`) and `SN34` (BitMind `https://api.bitmind.ai/v1/detect/image`) have live HTTP adapters implemented; `SN4`, `SN22`, `SN13`, `SN45`, `SN114` have live hooks stubbed pending Phase 2 endpoint verification with real keys.
+   - Bare `pip.exe` blocked → use `.\.venv\Scripts\python.exe -m pip`.
+   - Native `.pyd` DLLs (`pqcrypto`, `grpcio` `cygrpc`) blocked → use `@noble/post-quantum` (Node bridge) and `httpx` + `h2` (pure-Python HTTP/2 for `SN13` Constellation API).
+2. **Subnet API Changes Verified Dec 18, 2026:**
+   - `BitMind` retired public detection API (closes Jan 1, 2027) → replaced with `SN28 SayGM` (`claude-sonnet-5` vision + `gpt-6-luna` text) + `SN19 Blockmachine`.
+   - `Targon` retired `/v1` (`410 Gone`) → active base URL is `https://api.targon.com/tha/v3`.
+   - `api.saygm.com` uses a short-TTL CNAME to Phala Cloud (`_.dstack-pha1-prod9.phala.network`), so `SubnetAdapter.run()` retries `httpx.ConnectError` up to 2 times with backoff, and `max_tokens=900` prevents JSON truncation.
 
 ---
 
-## 3. Exact Next Tasks (Phase 2)
-1. User creates GitHub repo and adds remote (`git remote add origin <url>`), then we push `feat/phase-1-core-engine` and open PR #1 for review/merge.
-2. Provision Bittensor subnet API keys in `backend/.env` (starting with BitMind free tier, Chutes, Desearch, Targon, Macrocosmos, AlphaRidge, Bitts).
-3. Wire and verify live HTTP/SDK payloads for `SN4`, `SN22`, `SN13`, `SN45`, `SN114` and test live calls end-to-end.
+## 3. Exact Next Tasks (Phase 3 — Frontend UI & Browser PQC Verifier)
+1. Get user approval to merge PR #1 and PR #2 into `main`, then branch `feat/phase-3-frontend-ui`.
+2. Design and build carefully with user oversight (no sloppy UI):
+   - `/` — Command Workbench (Pre-Shipment Gate vs Claim Gate, 3 one-click demos, file upload, live 8-subnet trace cards showing `LIVE` vs `FALLBACK`, latency, cost delta, and Finney block anchor).
+   - `/cases/[id]` — Forensic Dossier viewer + JSON download + ML-KEM vault badge.
+   - `/verify` — Pure client-side zero-trust verifier (`@noble/post-quantum` ML-DSA-65 + WebCrypto SHA-256 + Ed25519) with interactive tamper test.
+3. *(Optional for user before demo)*: Claim Desearch's free $20 "Support in Public" credits in `console.desearch.ai` so `SN22` flips from `402` fallback to `5th live HTTP 200` subnet.

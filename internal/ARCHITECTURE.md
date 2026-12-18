@@ -76,16 +76,14 @@ Every adapter implements a uniform async interface returning a `SubnetResult`:
 - `raw_digest`: SHA-256 of raw upstream response for auditability
 - `estimated_usd_cost`: cost estimate to compute savings vs. centralized baseline
 
-### Verified Upstream Endpoints & SDKs
-1. **SN64 — Chutes:** OpenAI-compatible `POST https://llm.chutes.ai/v1/chat/completions`, header `Authorization: Bearer <CHUTES_API_KEY>` (`cpk_...`).
-2. **SN34 — BitMind:** `POST https://api.bitmind.ai/v1/detect/...`, header `Authorization: Bearer <BITMIND_API_KEY>` (100 free req/mo).
-3. **SN22 — Desearch (Datura):** REST / SDK / MCP via `desearch.ai` console API key.
-4. **SN4 — Targon:** Targon Confidential Computing / inference API via `targon.com` service key.
-5. **SN13 — Data Universe (Macrocosmos):** `macrocosmos` Python SDK / Gravity API (`app.macrocosmos.ai/gravity`).
-6. **SN45 — AlphaRidge:** AlphaRidge intelligence API endpoint (market/news/disruption signals).
-7. **SN114 — SOMA / Bitts:** Context compression / agent layer (`bitts.io`), with deterministic local compression fallback when document length exceeds budget and remote key is absent.
-
-*(Exact endpoint paths & request payloads for SN4, SN22, SN13, SN45, and SN114 must be verified against live docs/responses before marking each adapter `live-verified` in `HANDOFF.md`.)*
+### Verified Upstream Endpoints & SDKs (Updated Dec 18, 2026)
+1. **SN28 — SayGM (Phala Intel TDX TEE):** `POST https://api.saygm.com/v1/chat/completions`, Bearer auth, supports text & multimodal vision (`claude-sonnet-5`, `gpt-6-luna`). **Live verified (`HTTP 200`).** *(Replaced retiring `SN34` BitMind API, which sunsets Jan 1, 2027).*
+2. **SN13 — Data Universe (Macrocosmos):** `POST https://constellation.api.cloud.macrocosmos.ai/sn13.v1.Sn13Service/OnDemandData` over HTTP/2 (`httpx` + pure-Python `h2`, avoiding native `cygrpc` DLL blocked by Windows App Control). **Live verified (`HTTP 200`).**
+3. **SN4 — Targon Confidential Compute:** `GET https://api.targon.com/tha/v3/orgs` and `/tha/v3/region` (legacy `/v1` retired `410 Gone`). **Live verified (`HTTP 200`).**
+4. **SN19 — Blockmachine:** Keyless `POST https://rpc.blockmachine.io` (`chain_getHeader`), anchoring every dossier to live Bittensor Finney block height & state root. **Live verified (`HTTP 200`).**
+5. **SN22 — Desearch:** `GET https://api.desearch.ai/web?query=...`, `Authorization: <key>`. Auth verified (`402` until credits claimed).
+6. **SN64 — Chutes:** `POST https://llm.chutes.ai/v1/chat/completions` (`deepseek-ai/DeepSeek-V4.1-Flash-1214-TEE`). Auth verified (`402` until topped up).
+7. **SN114 — SOMA / Bitts & SN45 — AlphaRidge:** Deterministic packet compression & trade corridor signal fallback.
 
 ---
 
