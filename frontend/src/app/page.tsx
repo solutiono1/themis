@@ -342,7 +342,7 @@ export default function LandingPage() {
       </section>
 
       {/* 6. Editorial Accordion FAQ (10 Questions, Closed by Default) */}
-      <section className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
+      <section id="faq" className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="text-center mb-10">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
             Questions Worth Asking

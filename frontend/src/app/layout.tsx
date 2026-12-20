@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { Instrument_Serif, Inter, JetBrains_Mono } from "next/font/google";
-import { Navbar } from "@/components/Navbar";
-import { Footer } from "@/components/Footer";
+import { AppShell } from "@/components/AppShell";
 import { CookieConsent } from "@/components/CookieConsent";
 import "./globals.css";
 
@@ -36,11 +35,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${instrumentSerif.variable} ${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col bg-[#F5F4F1] text-[#141413] selection:bg-[#C67B28]/20 overflow-x-hidden">
-        <Suspense fallback={<div className="h-16 bg-[#F5F4F1]" />}>
-          <Navbar />
+        <Suspense fallback={<div className="min-h-screen bg-[#F5F4F1]" />}>
+          <AppShell>{children}</AppShell>
         </Suspense>
-        <main className="flex-1 w-full min-w-0">{children}</main>
-        <Footer />
         <CookieConsent />
       </body>
     </html>

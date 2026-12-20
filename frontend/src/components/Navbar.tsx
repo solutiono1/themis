@@ -11,8 +11,7 @@ import type { HealthResponse } from "@/lib/types";
 const NAV_LINKS = [
   { href: "/#capabilities", label: "What We Verify" },
   { href: "/#architecture", label: "Subnets" },
-  { href: "/cases", label: "Case Ledger" },
-  { href: "/verify", label: "PQC Verifier" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 export function Navbar() {
@@ -98,15 +97,6 @@ export function Navbar() {
               <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
               {configured}/8 Subnets Ready
             </span>
-          )}
-
-          {isLanding && (
-            <Link
-              href="/verify"
-              className="hidden sm:inline-block text-[13px] font-medium text-[#3D3B37] hover:text-[#141413] transition-colors"
-            >
-              Verify
-            </Link>
           )}
 
           <Link
