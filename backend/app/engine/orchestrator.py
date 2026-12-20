@@ -124,7 +124,7 @@ class ThemisOrchestrator:
         validated_atts = validate_attachments(payload.attachments)
         ctx = payload.model_copy(update={"attachments": validated_atts}).model_dump()
         ctx["workflow"] = "claim_audit"
-        title = f"{payload.claimant_name} — {payload.policy_number}"
+        title = f"{payload.claimant_name} | {payload.policy_number}"
         exposure_usd = payload.claimed_amount_usd
         return await self._execute_pipeline(
             workflow="claim_audit",

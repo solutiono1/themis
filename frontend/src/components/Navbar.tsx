@@ -4,7 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { getHealth } from "@/lib/api";
 import type { HealthResponse } from "@/lib/types";
 
@@ -18,6 +18,7 @@ const NAV_LINKS = [
 export function Navbar() {
   const pathname = usePathname();
   const [health, setHealth] = useState<HealthResponse | null>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -38,11 +39,15 @@ export function Navbar() {
     : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-[#E5E3DD] bg-[#F5F4F1]/90 backdrop-blur-md">
-      <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-6">
-        {/* Left: Brand Mark + Uppercase Mono Links (Image 7 layout) */}
+    <header className="sticky top-0 z-40 w-full border-b border-[#E5E3DD] bg-[#F5F4F1]/92 backdrop-blur-md">
+      <div className="w-full px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-4">
+        {/* Left: Full-bleed Brand Mark + Uppercase Mono Links */}
         <div className="flex items-center gap-8">
-          <Link href="/" className="flex items-center gap-2.5 group">
+          <Link
+            href="/"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-2.5 group shrink-0"
+          >
             <Image
               src="/themis-logo.png"
               alt="Themis emblem"
@@ -77,8 +82,8 @@ export function Navbar() {
           </nav>
         </div>
 
-        {/* Right: Subtle Live Pill + Obsidian Primary CTA */}
-        <div className="flex items-center gap-3">
+        {/* Right: Live Pill + Primary CTA + Mobile Menu Toggle */}
+        <div className="flex items-center gap-2.5 sm:gap-3">
           {configured !== null && (
             <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#E5E3DD] bg-white font-mono text-[10px] uppercase tracking-wider text-[#66645E]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
@@ -88,13 +93,40 @@ export function Navbar() {
 
           <Link
             href="/workbench"
+            onClick={() => setMobileOpen(false)}
             className="btn-primary group !py-2 !px-3.5 !text-xs"
           >
             <span>Open Workbench</span>
             <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileOpen}
+            className="md:hidden inline-flex items-center justify-center h-9 w-9 rounded-md border border-[#D8D5CD] bg-white text-[#141413] hover:bg-[#ECEAE4] transition-colors"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileOpen && (
+        <nav className="md:hidden border-t border-[#E5E3DD] bg-[#F5F4F1] px-4 py-3 space-y-1">
+          {NAV_LINKS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMobileOpen(false)}
+              className="block py-2.5 px-3 rounded-md font-mono text-xs uppercase tracking-[0.09em] text-[#3D3B37] hover:bg-white hover:text-[#141413] transition-colors"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }

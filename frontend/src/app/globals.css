@@ -105,3 +105,28 @@ body {
 .btn-secondary:active:not(:disabled) {
   transform: translateY(0) scale(0.985);
 }
+
+@keyframes subnet-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-subnet-marquee {
+  display: flex;
+  width: max-content;
+  animation: subnet-marquee 30s linear infinite;
+}
+
+.animate-subnet-marquee:hover {
+  animation-play-state: paused;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-subnet-marquee {
+    animation: none;
+  }
+}

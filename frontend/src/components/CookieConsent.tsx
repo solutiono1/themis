@@ -35,8 +35,8 @@ export function CookieConsent() {
             Storage & Privacy Notice
           </p>
           <p className="text-xs text-[#3D3B37] mt-1 leading-relaxed">
-            Themis uses strictly essential browser storage only — zero ad trackers or third-party
-            analytics SDKs. Read our{" "}
+            Themis uses strictly essential browser storage only, with zero ad trackers or
+            third-party analytics SDKs. Read our{" "}
             <Link href="/cookies" className="underline text-[#141413]">
               Cookie Policy
             </Link>{" "}

@@ -24,7 +24,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Themis — Verifiable Trade & Cargo Claim Intelligence",
+  title: "Themis | Verifiable Trade & Cargo Claim Intelligence",
   description:
     "Pre-shipment customs compliance, cargo claim adjudication, and NIST ML-DSA-65 / ML-KEM-768 verifiable dossiers orchestrated across Bittensor subnets.",
 };

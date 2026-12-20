@@ -15,15 +15,15 @@ import {
 import { SignalBars } from "@/components/SignalBars";
 import { LandingFaq } from "@/components/LandingFaq";
 
-const SUBNET_STRIP = [
-  { id: "SN28", name: "SayGM" },
-  { id: "SN13", name: "Data Universe" },
-  { id: "SN4", name: "Targon" },
-  { id: "SN19", name: "Blockmachine" },
-  { id: "SN22", name: "Desearch" },
-  { id: "SN64", name: "Chutes" },
-  { id: "SN114", name: "SOMA / Bitts" },
-  { id: "SN45", name: "AlphaRidge" },
+const SUBNET_LOGOS = [
+  { name: "SayGM", logo: "/logos/saygm.png" },
+  { name: "Macrocosmos", logo: "/logos/macrocosmos.png" },
+  { name: "Targon", logo: "/logos/targon.png" },
+  { name: "Blockmachine", logo: "/logos/blockmachine.png" },
+  { name: "Desearch", logo: "/logos/desearch.png" },
+  { name: "Chutes", logo: "/logos/chutes.png" },
+  { name: "Bitts", logo: "/logos/bitts.png" },
+  { name: "AlphaRidge", logo: "/logos/alpharidge.png" },
 ];
 
 const CAPABILITIES = [
@@ -60,7 +60,7 @@ const CAPABILITIES = [
   {
     eyebrow: "AGENTIC RAILS",
     title: "Native MCP & x402 / Gamma",
-    body: "Invoke audits from Claude or ERP agents via stdio MCP or HTTP 402 USDC & Gamma billing.",
+    body: "Invoke audits from Claude or ERP agents via stdio MCP or HTTP 402 USDC and Gamma billing.",
     icon: Terminal,
   },
 ];
@@ -76,20 +76,15 @@ const SPECS = [
 
 export default function LandingPage() {
   return (
-    <div className="w-full">
-      {/* 1. Centered Editorial Hero (Image 7 Structure) */}
+    <div className="w-full overflow-x-hidden">
+      {/* 1. Centered Editorial Hero */}
       <section className="pt-16 sm:pt-24 pb-8 px-4 sm:px-6 lg:px-8 max-w-[1200px] mx-auto text-center">
-        <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white border border-[#E5E3DD] font-mono text-[10px] uppercase tracking-[0.12em] text-[#66645E] mb-6">
-          <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
-          Bittensor Multi-Subnet Adjudication · NIST PQC
-        </div>
-
-        <h1 className="font-editorial text-5xl sm:text-6xl lg:text-[72px] leading-[1.03] tracking-[-0.02em] text-[#141413] max-w-3xl mx-auto">
+        <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[72px] leading-[1.03] tracking-[-0.02em] text-[#141413] max-w-3xl mx-auto">
           Verify every shipment and cargo claim.
         </h1>
 
-        <p className="text-[15px] sm:text-base text-[#66645E] max-w-xl mx-auto mt-5 leading-relaxed">
-          One privacy-preserving adjudication engine across eight Bittensor subnets — sealed with
+        <p className="text-sm sm:text-base text-[#66645E] max-w-xl mx-auto mt-5 leading-relaxed">
+          One privacy-preserving adjudication engine across eight Bittensor subnets, sealed with
           post-quantum signatures verifiable offline.
         </p>
 
@@ -107,36 +102,52 @@ export default function LandingPage() {
 
       {/* Signature Architectural Signal-Bar Strip */}
       <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-        <SignalBars height={116} />
+        <SignalBars height={108} />
       </div>
 
-      {/* 2. Real Bittensor Subnets Strip (Zero Fake Customer Logos) */}
-      <section className="border-y border-[#E5E3DD] bg-white/50 py-8 mt-2">
-        <div className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8">
-          <p className="text-center font-mono text-[10px] uppercase tracking-[0.14em] text-[#8C8980] mb-5">
-            Orchestrated Directly Across Bittensor Subnets
-          </p>
-          <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3">
-            {SUBNET_STRIP.map((s) => (
+      {/* 2. Borderless Free-Flowing Real Subnet Logos Marquee */}
+      <section className="py-10 sm:py-12">
+        <p className="text-center font-mono text-[10px] uppercase tracking-[0.14em] text-[#8C8980] mb-7 px-4">
+          Orchestrated Directly Across Bittensor Subnets
+        </p>
+        <div
+          className="relative w-full max-w-[1200px] mx-auto overflow-hidden"
+          style={{
+            maskImage:
+              "linear-gradient(to right, transparent, black 10%, black 90%, transparent)",
+            WebkitMaskImage:
+              "linear-gradient(to right, transparent, black 10%, black 90%, transparent)",
+          }}
+        >
+          <div className="animate-subnet-marquee items-center gap-12 sm:gap-16 py-2">
+            {[...SUBNET_LOGOS, ...SUBNET_LOGOS].map((s, idx) => (
               <div
-                key={s.id}
-                className="flex flex-col items-center justify-center py-2.5 px-2 rounded-lg border border-[#E5E3DD] bg-white hover:border-[#C8C4BA] transition-colors"
+                key={`${s.name}-${idx}`}
+                className="inline-flex items-center gap-2.5 shrink-0 opacity-80 hover:opacity-100 transition-opacity"
               >
-                <span className="font-mono text-[10px] font-semibold text-[#9A5B1A]">{s.id}</span>
-                <span className="text-xs font-medium text-[#141413] mt-0.5">{s.name}</span>
+                <Image
+                  src={s.logo}
+                  alt={`${s.name} logo`}
+                  width={26}
+                  height={26}
+                  className="h-6 w-6 rounded object-contain"
+                />
+                <span className="text-sm font-medium tracking-tight text-[#3D3B37]">
+                  {s.name}
+                </span>
               </div>
             ))}
           </div>
         </div>
       </section>
 
-      {/* 3. Atmospheric Burnished-Bronze Feature Showcase (Image 7 Signature Section) */}
-      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-20 sm:py-24">
+      {/* 3. Atmospheric Burnished-Bronze Feature Showcase */}
+      <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
         <div className="max-w-xl mb-10">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
             Unified Shipment Lifecycle
           </p>
-          <h2 className="font-editorial text-4xl sm:text-5xl leading-[1.06] text-[#141413] mt-2">
+          <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413] mt-2">
             Eight subnets. One sealed verdict.
           </h2>
           <p className="text-sm sm:text-[15px] text-[#66645E] mt-3 leading-relaxed">
@@ -151,8 +162,7 @@ export default function LandingPage() {
           </div>
         </div>
 
-        {/* Burnished-Bronze Atmospheric Frame + Floating White Two-Panel UI Preview */}
-        <div className="relative rounded-2xl overflow-hidden bronze-frame p-5 sm:p-10 lg:p-12 border border-[#3D220A]/40">
+        <div className="relative rounded-2xl overflow-hidden bronze-frame p-4 sm:p-10 lg:p-12 border border-[#3D220A]/40">
           <Image
             src="/bronze-backdrop.jpg"
             alt="Warm burnished bronze architectural backdrop"
@@ -162,15 +172,14 @@ export default function LandingPage() {
           />
 
           <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-            {/* Left Floating Card: Live Adjudication Flow */}
             <div className="lg:col-span-6 rounded-xl bg-white border border-[#E5E3DD] shadow-[0_24px_54px_rgba(20,12,4,0.28)] p-5 sm:p-6 flex flex-col justify-between space-y-5">
-              <div className="flex items-center justify-between border-b border-[#E5E3DD] pb-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E3DD] pb-3.5">
                 <div>
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#8C8980]">
                     CLM-2026-4410 · CARGO CLAIM GATE
                   </span>
                   <h3 className="text-sm font-semibold text-[#141413] mt-0.5">
-                    Port of Long Beach — $64,800 Claim
+                    Port of Long Beach | $64,800 Claim
                   </h3>
                 </div>
                 <span className="font-mono text-[10px] font-semibold px-2 py-1 rounded bg-[#FEF2F2] text-[#DC2626] border border-[#FECACA]">
@@ -182,30 +191,26 @@ export default function LandingPage() {
                 {[
                   {
                     sn: "SN28 SayGM",
-                    note: "Phala Intel TDX TEE flagged tampered invoice & edited damage photo",
-                    dot: "bg-[#16A34A]",
+                    note: "Phala Intel TDX TEE flagged tampered invoice and edited damage photo",
                   },
                   {
                     sn: "SN4 Targon",
                     note: "Confidential enclave verified (Austin, Dallas); PII stripped",
-                    dot: "bg-[#16A34A]",
                   },
                   {
                     sn: "SN13 Data Universe",
-                    note: "Live HTTP/2 X stream shows normal port traffic; zero hail reports",
-                    dot: "bg-[#16A34A]",
+                    note: "Live HTTP/2 X stream shows normal port traffic with zero hail reports",
                   },
                   {
                     sn: "SN19 Blockmachine",
                     note: "Anchored dossier window to live Bittensor Finney block header",
-                    dot: "bg-[#16A34A]",
                   },
                 ].map((row) => (
                   <div
                     key={row.sn}
                     className="flex items-start gap-3 p-2.5 rounded-lg bg-[#F8F7F4] border border-[#E5E3DD]"
                   >
-                    <span className={`h-2 w-2 rounded-full mt-1.5 shrink-0 ${row.dot}`} />
+                    <span className="h-2 w-2 rounded-full mt-1.5 shrink-0 bg-[#16A34A]" />
                     <div>
                       <span className="font-mono text-[11px] font-semibold text-[#141413]">
                         {row.sn}
@@ -216,7 +221,7 @@ export default function LandingPage() {
                 ))}
               </div>
 
-              <div className="flex items-center justify-between pt-2 border-t border-[#E5E3DD] font-mono text-[11px] text-[#66645E]">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-[#E5E3DD] font-mono text-[11px] text-[#66645E]">
                 <span className="inline-flex items-center gap-1.5 text-[#16A34A] font-medium">
                   <ShieldCheck className="h-3.5 w-3.5" />
                   Ed25519 + ML-DSA-65 Sealed
@@ -225,12 +230,11 @@ export default function LandingPage() {
               </div>
             </div>
 
-            {/* Right Floating Card: Cryptographic Proof & Agent MCP */}
             <div className="lg:col-span-6 rounded-xl bg-white border border-[#E5E3DD] shadow-[0_24px_54px_rgba(20,12,4,0.28)] p-5 sm:p-6 flex flex-col justify-between space-y-5">
-              <div className="flex items-center justify-between border-b border-[#E5E3DD] pb-3.5">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E3DD] pb-3.5">
                 <div>
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#8C8980]">
-                    VERIFIABLE DOSSIER & AGENT RAILS
+                    VERIFIABLE DOSSIER &amp; AGENT RAILS
                   </span>
                   <h3 className="text-sm font-semibold text-[#141413] mt-0.5">
                     Offline Browser Proof + MCP Tooling
@@ -242,7 +246,9 @@ export default function LandingPage() {
               </div>
 
               <div className="rounded-lg bg-[#141413] text-[#F5F4F1] p-4 font-mono text-[11px] leading-relaxed overflow-x-auto">
-                <div className="text-[#8C8980] mb-1.5"># Zero-trust verification &amp; MCP tool call</div>
+                <div className="text-[#8C8980] mb-1.5">
+                  # Zero-trust verification &amp; MCP tool call
+                </div>
                 <div>{`{`}</div>
                 <div className="pl-3">{`"algorithm": "Ed25519+ML-DSA-65",`}</div>
                 <div className="pl-3">{`"vault_kem": "ML-KEM-768",`}</div>
@@ -252,7 +258,7 @@ export default function LandingPage() {
                 <div>{`}`}</div>
               </div>
 
-              <div className="flex items-center justify-between gap-3 pt-1">
+              <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
                 <span className="text-xs text-[#66645E]">
                   Mutate a single field and every signature fails instantly.
                 </span>
@@ -268,13 +274,13 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 4. 6-Card Capabilities Bento Grid (3x2, Image 7 Style) */}
-      <section id="capabilities" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      {/* 4. 6-Card Capabilities Bento Grid */}
+      <section id="capabilities" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="text-center max-w-xl mx-auto mb-12">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
             What Themis Verifies
           </p>
-          <h2 className="font-editorial text-4xl sm:text-5xl leading-[1.06] text-[#141413] mt-2">
+          <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413] mt-2">
             Built for real-world trade integrity.
           </h2>
         </div>
@@ -305,13 +311,13 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 5. 6-Card Verifiable Architecture Specs (3x2, Strictly Factual — Zero Fake SLAs) */}
-      <section id="architecture" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      {/* 5. 6-Card Verifiable Architecture Specs */}
+      <section id="architecture" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="text-center max-w-xl mx-auto mb-12">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
             Architecture Specifications
           </p>
-          <h2 className="font-editorial text-4xl sm:text-5xl leading-[1.06] text-[#141413] mt-2">
+          <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413] mt-2">
             Verifiable down to the byte.
           </h2>
         </div>
@@ -337,13 +343,13 @@ export default function LandingPage() {
         </div>
       </section>
 
-      {/* 6. Editorial Accordion FAQ (Image 7 "Before we get to work.") */}
-      <section className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-16">
+      {/* 6. Editorial Accordion FAQ (10 Questions, Closed by Default) */}
+      <section className="max-w-[960px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="text-center mb-10">
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
             Questions Worth Asking
           </p>
-          <h2 className="font-editorial text-4xl sm:text-5xl text-[#141413] mt-2">
+          <h2 className="font-editorial text-3xl sm:text-5xl text-[#141413] mt-2">
             Before we get to work.
           </h2>
         </div>
@@ -351,16 +357,16 @@ export default function LandingPage() {
         <LandingFaq />
       </section>
 
-      {/* 7. Bottom Burnished-Bronze Inset CTA Banner (Image 7 Signature Closer) */}
+      {/* 7. Bottom Burnished-Bronze Inset CTA Banner */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 pt-8 pb-4">
-        <div className="relative rounded-2xl overflow-hidden bronze-frame p-6 sm:p-10 lg:p-12 border border-[#3D220A]/40">
+        <div className="relative rounded-2xl overflow-hidden bronze-frame p-5 sm:p-10 lg:p-12 border border-[#3D220A]/40">
           <Image
             src="/bronze-backdrop.jpg"
             alt="Burnished bronze backdrop"
             fill
             className="object-cover opacity-50 mix-blend-luminosity pointer-events-none select-none"
           />
-          <div className="relative z-10 rounded-xl bg-white border border-[#E5E3DD] shadow-[0_24px_54px_rgba(20,12,4,0.28)] px-6 py-10 sm:py-12 text-center max-w-3xl mx-auto">
+          <div className="relative z-10 rounded-xl bg-white border border-[#E5E3DD] shadow-[0_24px_54px_rgba(20,12,4,0.28)] px-5 py-9 sm:py-12 text-center max-w-3xl mx-auto">
             <p className="font-mono text-[10px] uppercase tracking-[0.14em] text-[#8C8980]">
               Start Auditing in Seconds
             </p>
