@@ -92,3 +92,14 @@ Every adapter implements a uniform async interface returning a `SubnetResult`:
 ## 4. Resilience & Circuit-Breaking
 - Each subnet call executes with an explicit async timeout (`SUBNET_TIMEOUT_SECONDS`, default `15s`) inside `asyncio.gather(..., return_exceptions=True)`.
 - If one non-critical subnet times out or hits a rate limit, the orchestrator logs the degraded step, marks its status cleanly, and continues adjudication using remaining subnet signals rather than crashing the case.
+
+---
+
+## 5. Implemented FastAPI Endpoints (`backend/app/main.py`)
+- `GET /health` — Service status + configured live-key booleans (no secrets).
+- `GET /api/v1/demos` — Lists the 3 preloaded freight/customs/claim scenarios.
+- `POST /api/v1/demos/{scenario_id}/run` — Executes a demo scenario end-to-end across all 7 subnets + PQC seal.
+- `POST /api/v1/audit/shipment` — Workflow 1: Pre-Shipment & Customs Gate (`ShipmentAuditInput`).
+- `POST /api/v1/audit/claim` — Workflow 2: Cargo & Damage Claim Gate (`ClaimAuditInput`).
+- `GET /api/v1/cases` & `GET /api/v1/cases/{case_id}` — SQLite case listing & dossier/vault retrieval.
+- `POST /api/v1/verify` — Verifies canonical SHA-256 + hybrid `Ed25519 + ML-DSA-65` dossier signature.
