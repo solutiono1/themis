@@ -7,13 +7,22 @@ class Settings(BaseSettings):
     """Runtime configuration for Themis backend and Bittensor subnet adapters."""
 
     themis_env: str = "development"
-    themis_subnet_timeout_seconds: float = 15.0
+    themis_subnet_timeout_seconds: float = 25.0
 
-    chutes_api_key: str = ""
-    targon_api_key: str = ""
-    bitmind_api_key: str = ""
-    desearch_api_key: str = ""
+    # Live Bittensor Subnet Config
+    saygm_api_key: str = ""
+    saygm_base_url: str = "https://api.saygm.com/v1"
+    saygm_model: str = "gpt-6-luna"
+
     macrocosmos_api_key: str = ""
+
+    targon_api_key: str = ""
+    targon_base_url: str = "https://api.targon.com/tha/v3"
+
+    desearch_api_key: str = ""
+    chutes_api_key: str = ""
+    blockmachine_rpc_url: str = "https://rpc.blockmachine.io"
+
     alpharidge_api_key: str = ""
     bitts_api_key: str = ""
 

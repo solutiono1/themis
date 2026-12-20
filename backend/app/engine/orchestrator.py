@@ -21,20 +21,21 @@ from app.pqc.service import PQCService
 from app.storage.store import CaseStore, validate_attachments
 from app.subnets.adapters import (
     AlphaRidgeAdapter,
-    BitMindAdapter,
+    BlockmachineAdapter,
     ChutesAdapter,
     DataUniverseAdapter,
     DesearchAdapter,
+    SayGMAdapter,
     SomaBittsAdapter,
     TargonAdapter,
 )
 
 _SUBNET_WEIGHTS: dict[str, float] = {
-    "SN34": 0.24,
+    "SN28": 0.24,
     "SN64": 0.22,
-    "SN4": 0.18,
+    "SN4": 0.16,
     "SN22": 0.16,
-    "SN13": 0.10,
+    "SN13": 0.12,
     "SN45": 0.10,
 }
 
@@ -54,7 +55,7 @@ def compute_verdict(
         if res.subnet_id in _SUBNET_WEIGHTS:
             max_signal = max(max_signal, res.risk_signal)
 
-    # Prevent single glaring forensic/sanctions smoking gun from being averaged out
+    # Prevent a single high-confidence forensic or compliance smoking gun from being diluted
     blended = max(weighted_sum, max_signal * 0.78 if max_signal >= 0.85 else 0.0)
     risk_score = max(0, min(100, round(blended * 100)))
 
@@ -77,7 +78,7 @@ def compute_verdict(
 
 
 class ThemisOrchestrator:
-    """Coordinates SN114 context compression, parallel 6-subnet fan-out, and PQ sealing."""
+    """Coordinates SN114 pre-compression, 7-subnet parallel fan-out, and PQ sealing."""
 
     def __init__(
         self,
@@ -88,11 +89,12 @@ class ThemisOrchestrator:
         self.store = store or CaseStore()
         self.compressor = SomaBittsAdapter()
         self.fanout_adapters = [
-            BitMindAdapter(),
+            SayGMAdapter(),
             TargonAdapter(),
             ChutesAdapter(),
             DesearchAdapter(),
             DataUniverseAdapter(),
+            BlockmachineAdapter(),
             AlphaRidgeAdapter(),
         ]
 
@@ -140,7 +142,7 @@ class ThemisOrchestrator:
         comp_result = await self.compressor.run(context)
         context["compressed_summary"] = comp_result.findings.get("compressed_excerpt", "")
 
-        # Step 2: Parallel fan-out across remaining 6 subnets with exception isolation
+        # Step 2: Parallel fan-out across 7 subnets with exception isolation
         raw_results = await asyncio.gather(
             *(adapter.run(context) for adapter in self.fanout_adapters),
             return_exceptions=True,
@@ -150,7 +152,6 @@ class ThemisOrchestrator:
             if isinstance(item, SubnetResult):
                 results.append(item)
             else:
-                # Fallback safety net if an unexpected exception escaped adapter.run
                 fb = adapter.execute_fallback(context)
                 results.append(
                     SubnetResult(
@@ -180,6 +181,10 @@ class ThemisOrchestrator:
         savings_pct = round((savings_usd / web2_usd) * 100, 1) if web2_usd > 0 else 0.0
         live_count = sum(1 for r in results if r.mode == "live")
 
+        anchor = next((r.findings for r in results if r.subnet_id == "SN19"), {})
+        case_id = f"THM-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+        created_at = datetime.now(timezone.utc).isoformat()
+
         telemetry = CostTelemetry(
             themis_subnet_usd=themis_usd,
             web2_baseline_usd=web2_usd,
@@ -189,9 +194,6 @@ class ThemisOrchestrator:
             live_subnets_count=live_count,
             fallback_subnets_count=len(results) - live_count,
         )
-
-        case_id = f"THM-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
-        created_at = datetime.now(timezone.utc).isoformat()
 
         vault_envelope: dict[str, str] | None = None
         if encrypt_vault:
@@ -223,6 +225,12 @@ class ThemisOrchestrator:
             "fraud_prevented_usd": exposure_usd if verdict in {"REJECT", "ESCALATE_SIU"} else 0.0,
             "flags": flags,
             "telemetry": telemetry.model_dump(),
+            "bittensor_anchor": {
+                "subnet": "SN19 Blockmachine",
+                "block_number": anchor.get("block_number"),
+                "state_root": anchor.get("state_root"),
+                "parent_hash": anchor.get("parent_hash"),
+            },
             "subnet_trace": [r.model_dump() for r in results],
             "privacy_controls": {
                 "tee_enforced": bool(context.get("enforce_tee", True)),
