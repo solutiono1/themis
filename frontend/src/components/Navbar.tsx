@@ -17,10 +17,12 @@ const NAV_LINKS = [
 
 export function Navbar() {
   const pathname = usePathname();
+  const isLanding = pathname === "/";
   const [health, setHealth] = useState<HealthResponse | null>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
+    if (isLanding) return;
     let active = true;
     getHealth()
       .then((res) => {
@@ -32,17 +34,23 @@ export function Navbar() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [isLanding]);
 
   const configured = health
     ? Object.values(health.subnets_live_configured).filter(Boolean).length
     : null;
 
   return (
-    <header className="sticky top-0 z-40 w-full border-b border-[#E5E3DD] bg-[#F5F4F1]/92 backdrop-blur-md">
-      <div className="w-full px-4 sm:px-8 lg:px-10 h-16 flex items-center justify-between gap-4">
-        {/* Left: Full-bleed Brand Mark + Uppercase Mono Links */}
-        <div className="flex items-center gap-8">
+    <header
+      className={`sticky top-0 z-40 w-full transition-colors ${
+        isLanding
+          ? "bg-[#F5F4F1]/85 backdrop-blur-md"
+          : "border-b border-[#E5E3DD] bg-[#F5F4F1]/92 backdrop-blur-md"
+      }`}
+    >
+      <div className="w-full px-5 sm:px-10 lg:px-14 h-16 grid grid-cols-2 md:grid-cols-3 items-center">
+        {/* Left: Brand Mark */}
+        <div className="flex items-center justify-start">
           <Link
             href="/"
             onClick={() => setMobileOpen(false)}
@@ -59,42 +67,52 @@ export function Navbar() {
               THEMIS
             </span>
           </Link>
-
-          <nav className="hidden md:flex items-center gap-6">
-            {NAV_LINKS.map((item) => {
-              const active =
-                !item.href.includes("#") &&
-                (item.href === "/" ? pathname === "/" : pathname.startsWith(item.href));
-              return (
-                <Link
-                  key={item.href}
-                  href={item.href}
-                  className={`font-mono text-[11px] uppercase tracking-[0.09em] transition-colors ${
-                    active
-                      ? "text-[#141413] font-semibold"
-                      : "text-[#66645E] hover:text-[#141413]"
-                  }`}
-                >
-                  {item.label}
-                </Link>
-              );
-            })}
-          </nav>
         </div>
 
-        {/* Right: Live Pill + Primary CTA + Mobile Menu Toggle */}
-        <div className="flex items-center gap-2.5 sm:gap-3">
-          {configured !== null && (
+        {/* Center: Clean Centered Nav Links (Image 1 layout) */}
+        <nav className="hidden md:flex items-center justify-center gap-7">
+          {NAV_LINKS.map((item) => {
+            const active =
+              !item.href.includes("#") &&
+              (item.href === "/" ? pathname === "/" : pathname.startsWith(item.href));
+            return (
+              <Link
+                key={item.href}
+                href={item.href}
+                className={`text-[13px] font-medium whitespace-nowrap transition-colors ${
+                  active
+                    ? "text-[#141413]"
+                    : "text-[#66645E] hover:text-[#141413]"
+                }`}
+              >
+                {item.label}
+              </Link>
+            );
+          })}
+        </nav>
+
+        {/* Right: Actions + Mobile Toggle */}
+        <div className="flex items-center justify-end gap-3">
+          {!isLanding && configured !== null && (
             <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#E5E3DD] bg-white font-mono text-[10px] uppercase tracking-wider text-[#66645E]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
               {configured}/8 Subnets Ready
             </span>
           )}
 
+          {isLanding && (
+            <Link
+              href="/verify"
+              className="hidden sm:inline-block text-[13px] font-medium text-[#3D3B37] hover:text-[#141413] transition-colors"
+            >
+              Verify
+            </Link>
+          )}
+
           <Link
             href="/workbench"
             onClick={() => setMobileOpen(false)}
-            className="btn-primary group !py-2 !px-3.5 !text-xs"
+            className="btn-primary group !py-2 !px-4 !text-xs !rounded-full"
           >
             <span>Open Workbench</span>
             <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -114,13 +132,13 @@ export function Navbar() {
 
       {/* Mobile Navigation Drawer */}
       {mobileOpen && (
-        <nav className="md:hidden border-t border-[#E5E3DD] bg-[#F5F4F1] px-4 py-3 space-y-1">
+        <nav className="md:hidden border-t border-[#E5E3DD] bg-[#F5F4F1] px-5 py-3 space-y-1">
           {NAV_LINKS.map((item) => (
             <Link
               key={item.href}
               href={item.href}
               onClick={() => setMobileOpen(false)}
-              className="block py-2.5 px-3 rounded-md font-mono text-xs uppercase tracking-[0.09em] text-[#3D3B37] hover:bg-white hover:text-[#141413] transition-colors"
+              className="block py-2.5 px-3 rounded-md text-sm font-medium text-[#3D3B37] hover:bg-white hover:text-[#141413] transition-colors"
             >
               {item.label}
             </Link>

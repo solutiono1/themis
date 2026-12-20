@@ -77,33 +77,35 @@ const SPECS = [
 export default function LandingPage() {
   return (
     <div className="w-full overflow-x-hidden">
-      {/* 1. Centered Editorial Hero */}
-      <section className="pt-16 sm:pt-24 pb-8 px-4 sm:px-6 lg:px-8 max-w-[1200px] mx-auto text-center">
-        <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[72px] leading-[1.03] tracking-[-0.02em] text-[#141413] max-w-3xl mx-auto">
-          Verify every shipment and cargo claim.
-        </h1>
+      {/* 1. Full-Viewport Editorial Hero with Edge-to-Edge SignalBars */}
+      <section className="min-h-[calc(100svh-4rem)] w-full flex flex-col justify-between">
+        <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 max-w-[1200px] mx-auto text-center py-12 sm:py-16">
+          <h1 className="font-editorial text-5xl sm:text-6xl lg:text-[78px] leading-[1.02] tracking-[-0.02em] text-[#141413] max-w-3xl mx-auto">
+            Verify every shipment and cargo claim.
+          </h1>
 
-        <p className="text-sm sm:text-base text-[#66645E] max-w-xl mx-auto mt-5 leading-relaxed">
-          One privacy-preserving adjudication engine across eight Bittensor subnets, sealed with
-          post-quantum signatures verifiable offline.
-        </p>
+          <p className="text-sm sm:text-base text-[#66645E] max-w-xl mx-auto mt-5 leading-relaxed">
+            One privacy-preserving adjudication engine across eight Bittensor subnets, sealed with
+            post-quantum signatures verifiable offline.
+          </p>
 
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-          <Link href="/workbench" className="btn-primary group">
-            <span>Open Workbench</span>
-            <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-          </Link>
-          <Link href="/verify" className="btn-secondary">
-            <ShieldCheck className="h-4 w-4 text-[#66645E]" />
-            <span>Verify Dossier Offline</span>
-          </Link>
+          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
+            <Link href="/workbench" className="btn-primary group">
+              <span>Open Workbench</span>
+              <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+            </Link>
+            <Link href="/verify" className="btn-secondary">
+              <ShieldCheck className="h-4 w-4 text-[#66645E]" />
+              <span>Verify Dossier Offline</span>
+            </Link>
+          </div>
+        </div>
+
+        {/* Full-Bleed Edge-to-Edge Architectural Signal-Bar Strip */}
+        <div className="w-full">
+          <SignalBars height={164} />
         </div>
       </section>
-
-      {/* Signature Architectural Signal-Bar Strip */}
-      <div className="w-full max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 mt-6">
-        <SignalBars height={108} />
-      </div>
 
       {/* 2. Borderless Free-Flowing Real Subnet Logos Marquee */}
       <section className="py-10 sm:py-12">
