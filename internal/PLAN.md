@@ -62,8 +62,10 @@
 
 ---
 
-## Phase 4: Hardening, Pitch, Docs & HackQuest Submission
-- [ ] Run full regression suite (`pytest`, `npm run lint`, `npm run build`, end-to-end smoke checks).
-- [ ] Polish public `README.md` with architecture diagram, setup instructions, GTM pitch, and live subnet docs.
-- [ ] Prepare 3-minute demo video script + record walkthrough (Pre-Shipment Gate → Claim Gate → Live Subnets → Browser PQC Tamper Proof).
-- [ ] Submit on HackQuest under **Build with Bittensor Subnets** before Jan 12, 2027, 11:59 PM UTC+8.
+## Phase 4: Hardening, Pitch, Docs & HackQuest Submission *(In Progress — Dec 20)*
+- [x] Add `/api/v1/pqc/public-keys`, `:3001` CORS support, and pass full regression suite (`pytest`: **7/7 passed**, `eslint`: **0 errors**, `next build`: **passed**).
+- [x] Polish public `README.md` with Mermaid architecture diagram, live 8-subnet table, NIST PQC spec, quickstart, API reference, and add MIT `LICENSE`.
+- [x] Write HackQuest Short Pitch & Go-to-Market strategy (`internal/PITCH_AND_GTM.md`) and 3-minute Demo Script (`internal/DEMO_SCRIPT.md`).
+- [ ] **UI/UX Redesign Pass** (user-directed polish session before recording demo video).
+- [ ] Merge approved PRs #1–#4 into `main` on GitHub.
+- [ ] Record 3-minute walkthrough demo video & submit on HackQuest under **Build with Bittensor Subnets** before Jan 12, 2027, 11:59 PM UTC+8.

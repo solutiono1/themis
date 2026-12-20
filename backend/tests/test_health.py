@@ -23,3 +23,18 @@ def test_health_endpoint() -> None:
         "SN45_alpharidge",
         "SN114_soma_bitts",
     }
+
+
+def test_pqc_public_keys_endpoint() -> None:
+    """Ensure /api/v1/pqc/public-keys exposes public keys only (never secret/private material)."""
+    client = TestClient(app)
+    resp = client.get("/api/v1/pqc/public-keys")
+    assert resp.status_code == 200
+    body = resp.json()
+    keys = body["keys"]
+    assert set(keys.keys()) == {
+        "ed25519_public_b64",
+        "ml_dsa_65_public_b64",
+        "ml_kem_768_public_b64",
+    }
+    assert all(isinstance(v, str) and len(v) > 20 for v in keys.values())

@@ -28,7 +28,12 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:3000", "http://127.0.0.1:3000"],
+    allow_origins=[
+        "http://localhost:3000",
+        "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
+    ],
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -114,3 +119,13 @@ async def get_case(case_id: str) -> dict[str, Any]:
 async def verify_dossier(req: VerifyRequest) -> dict[str, Any]:
     """Verify SHA-256 digest and hybrid Ed25519 + NIST ML-DSA-65 dossier signature."""
     return _pqc_service.verify_dossier(req.dossier)
+
+
+@app.get("/api/v1/pqc/public-keys")
+async def get_pqc_public_keys() -> dict[str, Any]:
+    """Expose Themis public verification (Ed25519 + ML-DSA-65) and encapsulation (ML-KEM-768) keys."""
+    return {
+        "signature_algorithms": ["Ed25519", "ML-DSA-65 (NIST FIPS-204)"],
+        "kem_algorithm": "ML-KEM-768 (NIST FIPS-203)",
+        "keys": _pqc_service.public_bundle,
+    }
