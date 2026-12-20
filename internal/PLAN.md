@@ -46,19 +46,19 @@
 
 ---
 
-## Phase 3: Next.js Workbench, Telemetry & Browser PQC Verifier
-- [ ] **3.1 Command Workbench (`/`):**
-  - [ ] Mode switcher: **Pre-Shipment & Customs Gate** vs **Cargo & Damage Claim Gate**.
-  - [ ] 3+ one-click realistic demo scenarios (*Clean Shipment*, *Forged BoL + Shell Supplier*, *AI-Edited Hail Damage Claim*).
-  - [ ] Upload zone (images/PDF/JSON) + Policy controls (*Enforce TEE*, *PQ Vault Encryption*).
-  - [ ] Live 7-Subnet Pipeline Trace cards (`LIVE` vs `FALLBACK` badge, latency ms, confidence, digest hash, cost delta).
-- [ ] **3.2 Forensic Dossier Page (`/cases/[id]`):**
-  - [ ] Executive Verdict Banner (0–100 risk score, decision badge, cost saved vs. manual review).
-  - [ ] Tabbed evidence breakdown (*Media Forensics*, *Invoice & Line-Item Audit*, *Real-World & Supplier Intel*, *PQ Cryptographic Seal*).
-  - [ ] Download PQ-signed `.json` dossier (and encrypted vault bundle demo).
-- [ ] **3.3 Zero-Trust Client-Side Verifier (`/verify`):**
-  - [ ] Pure browser verification using `@noble/post-quantum` (`ML-DSA-65`) + WebCrypto (`Ed25519` + `SHA-256`) with zero backend dependency.
-  - [ ] Interactive "Tamper Test" button so judges can flip 1 character and watch verification fail immediately.
+## Phase 3: Next.js Workbench, Telemetry & Browser PQC Verifier *(DONE — Dec 20)*
+- [x] **3.1 Command Workbench (`/`):**
+  - [x] Mode switcher: **Pre-Shipment & Customs Gate** vs **Cargo & Damage Claim Gate**.
+  - [x] 3 one-click realistic demo scenarios (*Clean Shipment*, *Forged BoL + Shell Supplier*, *AI-Edited Hail Damage Claim*).
+  - [x] Upload zone (images/PDF/TXT, 10 MB limit) + Policy controls (*Enforce TEE Only*, *ML-KEM-768 Vault*).
+  - [x] Live 8-Subnet Pipeline Trace cards (`LIVE` vs `FALLBACK` badge, latency ms, risk bar, digest hash, cost delta, Finney block anchor).
+- [x] **3.2 Case Ledger (`/cases`) & Forensic Dossier Page (`/cases/[id]`):**
+  - [x] SQLite-backed Case Ledger table with risk scores, verdicts, SHA-256 previews, and ML-KEM vault badges.
+  - [x] Executive Verdict Banner + 4-tab evidence breakdown (*Subnet Trace*, *Risk Flags*, *PQC Seal & ML-KEM Vault*, *Raw JSON*) + JSON export.
+- [x] **3.3 Zero-Trust Client-Side Verifier (`/verify`):**
+  - [x] Pure browser verification using `@noble/post-quantum` (`ML-DSA-65`) + `@noble/curves` (`Ed25519`) + WebCrypto `SHA-256` with RFC-8785 number-normalized canonicalization.
+  - [x] Interactive **Simulate 1-Field Tamper** & **Restore Original** controls + optional backend cross-check.
+  - [x] Verified `npm run lint` (0 errors) and `npm run build` (all routes green).
 
 ---
 
