@@ -9,6 +9,7 @@ import sqlite3
 from pathlib import Path
 from typing import Any
 
+from app.forensics.analyzer import hamming_distance_hex
 from app.models.schemas import AttachmentInput
 
 ALLOWED_MIME_TYPES = {
@@ -96,6 +97,19 @@ class CaseStore:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS media_hashes (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    case_id TEXT NOT NULL,
+                    filename TEXT NOT NULL,
+                    role TEXT NOT NULL,
+                    sha256 TEXT NOT NULL,
+                    dhash TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
             conn.commit()
 
     def save_case(
@@ -171,3 +185,77 @@ class CaseStore:
             }
             for row in rows
         ]
+
+    def record_media_hashes(
+        self,
+        case_id: str,
+        media_records: list[dict[str, str]],
+        created_at: str,
+    ) -> None:
+        """Persist SHA-256 and 64-bit dHash fingerprints for cross-case fraud detection."""
+        if not media_records:
+            return
+        with self._connect() as conn:
+            conn.executemany(
+                """
+                INSERT INTO media_hashes (case_id, filename, role, sha256, dhash, created_at)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """,
+                [
+                    (
+                        case_id,
+                        rec["filename"],
+                        rec.get("role", "other"),
+                        rec["sha256"],
+                        rec.get("dhash", ""),
+                        created_at,
+                    )
+                    for rec in media_records
+                ],
+            )
+            conn.commit()
+
+    def find_duplicate_media(
+        self,
+        sha256: str,
+        dhash: str,
+        exclude_case_id: str | None = None,
+        max_hamming: int = 6,
+    ) -> list[dict[str, Any]]:
+        """Find exact SHA-256 or near-duplicate perceptual dHash matches in prior cases."""
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT case_id, filename, role, sha256, dhash, created_at FROM media_hashes"
+            ).fetchall()
+
+        matches: list[dict[str, Any]] = []
+        seen_cases: set[str] = set()
+        for row in rows:
+            prior_case = row["case_id"]
+            if exclude_case_id and prior_case == exclude_case_id:
+                continue
+            if prior_case in seen_cases:
+                continue
+            if sha256 and row["sha256"] == sha256:
+                matches.append(
+                    {
+                        "case_id": prior_case,
+                        "filename": row["filename"],
+                        "match_type": "exact_sha256",
+                        "hamming_distance": 0,
+                    }
+                )
+                seen_cases.add(prior_case)
+            elif dhash and row["dhash"]:
+                dist = hamming_distance_hex(dhash, row["dhash"])
+                if dist <= max_hamming:
+                    matches.append(
+                        {
+                            "case_id": prior_case,
+                            "filename": row["filename"],
+                            "match_type": "perceptual_dhash",
+                            "hamming_distance": dist,
+                        }
+                    )
+                    seen_cases.add(prior_case)
+        return matches

@@ -1,0 +1,162 @@
+"""Tests for PDF extraction, EXIF/C2PA/AI-editor scanning, and cross-case dHash duplicate detection."""
+
+from __future__ import annotations
+
+import base64
+import io
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+from PIL import Image, PngImagePlugin
+from pypdf import PdfWriter
+
+from app.config import settings
+from app.engine.orchestrator import ThemisOrchestrator
+from app.forensics.analyzer import inspect_image_bytes, inspect_pdf_bytes
+from app.main import app
+from app.pqc.service import PQCService
+from app.storage.store import CaseStore
+
+
+def _make_sample_image(seed: int = 1) -> Image.Image:
+    """Create a structured 64x64 RGB pattern image so dHash is non-trivial and stable."""
+    img = Image.new("RGB", (64, 64))
+    px = img.load()
+    for y in range(64):
+        for x in range(64):
+            px[x, y] = (
+                (x * 4 + seed * 17) % 256,
+                (y * 3 + x * 2) % 256,
+                ((x ^ y) * 5) % 256,
+            )
+    return img
+
+
+def test_pdf_producer_tamper_detection() -> None:
+    """Detect suspicious PDF editing tools (e.g. ILovePDF/Photoshop) in PDF metadata."""
+    writer = PdfWriter()
+    writer.add_blank_page(width=200, height=200)
+    writer.add_metadata({"/Producer": "ILovePDF Online Editor", "/Title": "Invoice 991"})
+    buf = io.BytesIO()
+    writer.write(buf)
+
+    rep = inspect_pdf_bytes(buf.getvalue(), "invoice_991.pdf")
+    assert rep["page_count"] == 1
+    assert rep["risk_signal"] >= 0.70
+    assert any("ilovepdf" in f.lower() for f in rep["flags"])
+
+
+def test_image_ai_editor_and_c2pa_detection() -> None:
+    """Detect AI/Photoshop PNG text chunks and C2PA Content Credentials markers."""
+    img = _make_sample_image(seed=2)
+    meta = PngImagePlugin.PngInfo()
+    meta.add_text("Software", "Adobe Photoshop 2026 (Generative Fill)")
+    meta.add_text("Comment", "urn:c2pa:manifest Midjourney v7")
+    buf = io.BytesIO()
+    img.save(buf, format="PNG", pnginfo=meta)
+
+    rep = inspect_image_bytes(buf.getvalue(), "damage_photo.png")
+    assert rep["c2pa_manifest_detected"] is True
+    assert "photoshop" in rep["matched_editor_signatures"]
+    assert "midjourney" in rep["matched_editor_signatures"]
+    assert rep["risk_signal"] >= 0.85
+    assert len(rep["dhash"]) == 16
+
+
+def test_cross_case_perceptual_duplicate_photo_fraud(tmp_path: Path, monkeypatch) -> None:
+    """Recompressing the same damage photo (new SHA-256) still triggers cross-case dHash fraud flag."""
+    import app.main as main_mod
+
+    for attr in (
+        "saygm_api_key",
+        "macrocosmos_api_key",
+        "targon_api_key",
+        "desearch_api_key",
+        "chutes_api_key",
+        "alpharidge_api_key",
+        "bitts_api_key",
+        "blockmachine_rpc_url",
+    ):
+        monkeypatch.setattr(settings, attr, "")
+
+    pqc = PQCService(key_file=tmp_path / "keys.json")
+    store = CaseStore(db_path=tmp_path / "themis_forensics.db")
+    orch = ThemisOrchestrator(pqc=pqc, store=store)
+    monkeypatch.setattr(main_mod, "_pqc_service", pqc)
+    monkeypatch.setattr(main_mod, "_case_store", store)
+    monkeypatch.setattr(main_mod, "_orchestrator", orch)
+    client = TestClient(app)
+
+    img = _make_sample_image(seed=7)
+    buf1 = io.BytesIO()
+    img.save(buf1, format="JPEG", quality=95)
+    b64_q95 = base64.b64encode(buf1.getvalue()).decode("ascii")
+
+    buf2 = io.BytesIO()
+    img.save(buf2, format="JPEG", quality=55)
+    b64_q55 = base64.b64encode(buf2.getvalue()).decode("ascii")
+    assert b64_q95 != b64_q55  # Different bytes & SHA-256, same visual image
+
+    base_claim = {
+        "claimant_name": "Pacific Freight Co",
+        "vendor_name": "Harbor Marine Repair",
+        "policy_number": "POL-1001",
+        "incident_date": "2026-12-10",
+        "incident_location": "Port of Seattle, WA",
+        "claimed_cause": "Container corner impact",
+        "claimed_amount_usd": 4200.0,
+        "line_items": [
+            {
+                "sku": "REP-01",
+                "description": "Corner post weld",
+                "hs_code": "",
+                "quantity": 1,
+                "unit_price_usd": 4200.0,
+                "declared_total_usd": 4200.0,
+            }
+        ],
+    }
+
+    # Case 1: Clean first submission
+    r1 = client.post(
+        "/api/v1/audit/claim",
+        json={
+            **base_claim,
+            "attachments": [
+                {
+                    "filename": "container_orig.jpg",
+                    "mime_type": "image/jpeg",
+                    "role": "damage_photo",
+                    "content_b64": b64_q95,
+                }
+            ],
+        },
+    )
+    assert r1.status_code == 200
+    d1 = r1.json()["dossier"]
+    assert d1["artifact_forensics"]["duplicate_matches"] == []
+
+    # Case 2: Re-submitted recompressed photo under a different policy -> must flag duplicate & escalate
+    r2 = client.post(
+        "/api/v1/audit/claim",
+        json={
+            **base_claim,
+            "policy_number": "POL-2099",
+            "attachments": [
+                {
+                    "filename": "container_recompressed.jpg",
+                    "mime_type": "image/jpeg",
+                    "role": "damage_photo",
+                    "content_b64": b64_q55,
+                }
+            ],
+        },
+    )
+    assert r2.status_code == 200
+    d2 = r2.json()["dossier"]
+    dups = d2["artifact_forensics"]["duplicate_matches"]
+    assert len(dups) == 1
+    assert dups[0]["matched_case_id"] == d1["case_id"]
+    assert dups[0]["match_type"] == "perceptual_dhash"
+    assert d2["verdict"] == "ESCALATE_SIU"
+    assert any("CROSS-CASE DUPLICATE MEDIA DETECTED" in f for f in d2["flags"])

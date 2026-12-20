@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from app.forensics.analyzer import analyze_case_attachments
 from app.models.schemas import (
     ClaimAuditInput,
     CostTelemetry,
@@ -41,12 +42,15 @@ _SUBNET_WEIGHTS: dict[str, float] = {
 
 
 def compute_verdict(
-    workflow: WorkflowType, results: list[SubnetResult]
+    workflow: WorkflowType,
+    results: list[SubnetResult],
+    forensics_risk: float = 0.0,
+    forensics_flags: list[str] | None = None,
 ) -> tuple[int, VerdictType, list[str]]:
-    """Aggregate subnet risk signals into an explainable 0-100 risk score and verdict."""
+    """Aggregate subnet risk signals and local artifact forensics into a 0-100 score and verdict."""
     weighted_sum = 0.0
-    max_signal = 0.0
-    all_flags: list[str] = []
+    max_signal = forensics_risk
+    all_flags: list[str] = list(forensics_flags or [])
 
     for res in results:
         all_flags.extend(res.flags)
@@ -57,6 +61,8 @@ def compute_verdict(
 
     # Prevent a single high-confidence forensic or compliance smoking gun from being diluted
     blended = max(weighted_sum, max_signal * 0.78 if max_signal >= 0.85 else 0.0)
+    if forensics_risk >= 0.90:
+        blended = max(blended, forensics_risk * 0.90)
     risk_score = max(0, min(100, round(blended * 100)))
 
     if workflow == "shipment_audit":
@@ -138,6 +144,16 @@ class ThemisOrchestrator:
     ) -> dict[str, Any]:
         started = time.perf_counter()
 
+        # Step 0: Deterministic local artifact forensics (PDF extraction, EXIF/C2PA, dHash duplicate graph)
+        forensics = analyze_case_attachments(
+            context.get("attachments", []),
+            find_duplicates_fn=self.store.find_duplicate_media,
+        )
+        if forensics["extracted_pdf_text"]:
+            target_field = "invoice_text" if workflow == "shipment_audit" else "repair_invoice_text"
+            existing = str(context.get(target_field) or "")
+            context[target_field] = (existing + "\n\n" + forensics["extracted_pdf_text"]).strip()
+
         # Step 1: SN114 Context Compression before downstream LLM/TEE fan-out
         comp_result = await self.compressor.run(context)
         context["compressed_summary"] = comp_result.findings.get("compressed_excerpt", "")
@@ -172,7 +188,12 @@ class ThemisOrchestrator:
                     )
                 )
 
-        risk_score, verdict, flags = compute_verdict(workflow, results)
+        risk_score, verdict, flags = compute_verdict(
+            workflow,
+            results,
+            forensics_risk=float(forensics["risk_signal"]),
+            forensics_flags=list(forensics["flags"]),
+        )
         total_latency_ms = max(1, int((time.perf_counter() - started) * 1000))
 
         themis_usd = round(sum(r.estimated_usd_cost for r in results), 4)
@@ -232,6 +253,11 @@ class ThemisOrchestrator:
                 "parent_hash": anchor.get("parent_hash"),
             },
             "subnet_trace": [r.model_dump() for r in results],
+            "artifact_forensics": {
+                "files_inspected": forensics["files_inspected"],
+                "duplicate_matches": forensics["duplicate_matches"],
+                "file_reports": forensics["file_reports"],
+            },
             "privacy_controls": {
                 "tee_enforced": bool(context.get("enforce_tee", True)),
                 "osint_pii_minimized": True,
@@ -242,6 +268,11 @@ class ThemisOrchestrator:
 
         signed_dossier = self.pqc.sign_dossier(unsigned_dossier)
         self.store.save_case(signed_dossier, vault_envelope=vault_envelope)
+        self.store.record_media_hashes(
+            case_id=case_id,
+            media_records=forensics["media_to_record"],
+            created_at=created_at,
+        )
 
         return {
             "dossier": signed_dossier,
