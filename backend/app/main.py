@@ -2,10 +2,13 @@
 
 from __future__ import annotations
 
+import base64
+import json
 from typing import Any
 
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.engine.demos import DEMO_SCENARIOS, get_demo_scenario
@@ -17,6 +20,7 @@ from app.models.schemas import (
     VerifyRequest,
     VerifyResponse,
 )
+from app.payments.x402 import AUDIT_PRICING_USD, build_402_payload, verify_payment_header
 from app.pqc.service import PQCService
 from app.storage.store import CaseStore
 
@@ -129,3 +133,70 @@ async def get_pqc_public_keys() -> dict[str, Any]:
         "kem_algorithm": "ML-KEM-768 (NIST FIPS-203)",
         "keys": _pqc_service.public_bundle,
     }
+
+
+@app.get("/api/v1/metered/pricing")
+async def metered_pricing() -> dict[str, Any]:
+    """Return x402 Base USDC and Bittensor Gamma per-audit pricing schedule."""
+    return {
+        "protocol": "x402-v1",
+        "supported_rails": ["base-usdc", "bittensor-gamma"],
+        "pricing_usd": AUDIT_PRICING_USD,
+        "web2_manual_review_benchmark_usd": 45.0,
+    }
+
+
+@app.post("/api/v1/metered/audit/shipment")
+async def metered_audit_shipment(
+    payload: ShipmentAuditInput,
+    response: Response,
+    x_payment: str | None = Header(default=None, alias="X-PAYMENT"),
+) -> Any:
+    """Metered Pre-Shipment Gate supporting HTTP 402 (x402 Base USDC / Bittensor Gamma)."""
+    ok, receipt_or_err = verify_payment_header(x_payment, "shipment_audit")
+    if not ok:
+        body_402 = build_402_payload("/api/v1/metered/audit/shipment", "shipment_audit")
+        body_402["error"] = receipt_or_err
+        return JSONResponse(
+            status_code=402,
+            content=body_402,
+            headers={
+                "X-PAYMENT-REQUIRED": base64.b64encode(
+                    json.dumps(body_402).encode("utf-8")
+                ).decode("ascii")
+            },
+        )
+    result = await _orchestrator.run_shipment_audit(payload)
+    result["payment_receipt"] = receipt_or_err
+    response.headers["X-PAYMENT-RESPONSE"] = base64.b64encode(
+        json.dumps(receipt_or_err).encode("utf-8")
+    ).decode("ascii")
+    return result
+
+
+@app.post("/api/v1/metered/audit/claim")
+async def metered_audit_claim(
+    payload: ClaimAuditInput,
+    response: Response,
+    x_payment: str | None = Header(default=None, alias="X-PAYMENT"),
+) -> Any:
+    """Metered Cargo Claim Gate supporting HTTP 402 (x402 Base USDC / Bittensor Gamma)."""
+    ok, receipt_or_err = verify_payment_header(x_payment, "claim_audit")
+    if not ok:
+        body_402 = build_402_payload("/api/v1/metered/audit/claim", "claim_audit")
+        body_402["error"] = receipt_or_err
+        return JSONResponse(
+            status_code=402,
+            content=body_402,
+            headers={
+                "X-PAYMENT-REQUIRED": base64.b64encode(
+                    json.dumps(body_402).encode("utf-8")
+                ).decode("ascii")
+            },
+        )
+    result = await _orchestrator.run_claim_audit(payload)
+    result["payment_receipt"] = receipt_or_err
+    response.headers["X-PAYMENT-RESPONSE"] = base64.b64encode(
+        json.dumps(receipt_or_err).encode("utf-8")
+    ).decode("ascii")
+    return result

@@ -118,6 +118,26 @@ npm run build
 | `POST` | `/api/v1/audit/claim` | Workflow 2: Cargo & Damage Claim Adjudication |
 | `GET` | `/api/v1/cases` & `/api/v1/cases/{id}` | SQLite Case Ledger & individual dossier/vault retrieval |
 | `POST` | `/api/v1/verify` | Server-side canonical `SHA-256` + `Ed25519` + `ML-DSA-65` verification |
+| `GET` | `/api/v1/metered/pricing` | `x402` Base USDC & Bittensor `Gamma` per-audit pricing schedule |
+| `POST` | `/api/v1/metered/audit/shipment` & `/claim` | HTTP `402 Payment Required` (`x402` v1) metered enterprise audit endpoints |
+
+---
+
+## Forensic Engine & Native MCP Server
+
+- **Deterministic Artifact Forensics (`backend/app/forensics/analyzer.py`):** Extracts text & producer metadata from uploaded PDFs (`pypdf`), inspects EXIF/PNG/C2PA Content Credentials & AI-editor tags (`Pillow`), and computes 64-bit perceptual `dHash` fingerprints stored in SQLite (`media_hashes`) to catch recycled/recompressed damage photos across separate claims.
+- **Native MCP Server (`python -m app.mcp_server`):** Exposes `themis_audit_shipment`, `themis_audit_claim`, `themis_verify_dossier`, and `themis_list_cases` over stdio JSON-RPC 2.0 for Claude Desktop, Cursor, and autonomous enterprise agents:
+  ```json
+  {
+    "mcpServers": {
+      "themis": {
+        "command": "python",
+        "args": ["-m", "app.mcp_server"],
+        "cwd": "./backend"
+      }
+    }
+  }
+  ```
 
 ---
 

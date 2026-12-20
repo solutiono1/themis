@@ -68,7 +68,7 @@
 - [x] Write HackQuest Short Pitch & Go-to-Market strategy (`internal/PITCH_AND_GTM.md`) and 3-minute Demo Script (`internal/DEMO_SCRIPT.md`).
 - [x] **Phase 4A — Real File Forensics & Cross-Claim Duplicate Graph (`PR #5`):** `pypdf` text/producer extraction, Pillow EXIF/C2PA/AI-editor scanning, and SQLite 64-bit `dHash` perceptual duplicate fraud detection (`pytest`: **10/10 passed**).
 - [x] **Phase 4B — Native `themis-mcp` Server (`PR #6`):** JSON-RPC stdio MCP server exposing `themis_audit_shipment`, `themis_audit_claim`, `themis_verify_dossier`, `themis_list_cases` (`pytest`: **11/11 passed**).
-- [ ] **Phase 4C — `x402` (Base USDC) + Bittensor `Gamma` Metered API (`PR #7`):** HTTP `402 Payment Required` metered audit endpoints + PQ-signed settlement receipts.
+- [x] **Phase 4C — `x402` (Base USDC) + Bittensor `Gamma` Metered API (`PR #7`):** HTTP `402 Payment Required` metered audit endpoints + PQ-signed settlement receipts (`pytest`: **12/12 passed**).
 - [ ] **UI/UX Redesign Pass** (user-directed polish session before recording demo video).
 - [ ] Merge approved PRs #1–#4 into `main` on GitHub.
 - [ ] Record 3-minute walkthrough demo video & submit on HackQuest under **Build with Bittensor Subnets** before Jan 12, 2027, 11:59 PM UTC+8.
