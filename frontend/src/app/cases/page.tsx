@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import { FolderClock, Lock, ArrowRight, RefreshCw } from "lucide-react";
-import { listCases } from "@/lib/api";
+import { Lock, ArrowRight, RefreshCw, Trash2 } from "lucide-react";
+import { deleteCase, listCases } from "@/lib/api";
 import type { CaseSummary } from "@/lib/types";
 import { VerdictBadge } from "@/components/VerdictBadge";
 
@@ -11,8 +11,9 @@ export default function CasesPage() {
   const [cases, setCases] = useState<CaseSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
-  async function load() {
+  async function refresh() {
     setLoading(true);
     setError(null);
     try {
@@ -42,25 +43,33 @@ export default function CasesPage() {
     };
   }, []);
 
+  async function handleDelete(caseId: string) {
+    setDeletingId(caseId);
+    setError(null);
+    try {
+      await deleteCase(caseId);
+      setCases((prev) => prev.filter((c) => c.case_id !== caseId));
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to delete case.");
+    } finally {
+      setDeletingId(null);
+    }
+  }
+
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-mono text-sky-300 uppercase tracking-wider">
-            <FolderClock className="h-3.5 w-3.5" />
-            <span>Tamper-Evident Audit Archive</span>
-          </div>
-          <h1 className="text-2xl font-semibold text-slate-50 mt-1">PQ-Sealed Case Ledger</h1>
-          <p className="text-sm text-slate-400">
-            Every adjudicated shipment and cargo claim stored with its canonical SHA-256 digest and
-            optional ML-KEM-768 vault envelope.
+          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
+            Tamper-Evident Archive · SQLite + ML-KEM Vault
           </p>
+          <h1 className="font-editorial text-4xl text-[#141413] mt-1">PQ-Sealed Case Ledger</h1>
         </div>
 
         <button
           type="button"
-          onClick={load}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-lg text-xs font-medium bg-[#111827] hover:bg-slate-800 text-slate-200 border border-slate-700 self-start"
+          onClick={refresh}
+          className="btn-secondary !py-2 !px-3.5 !text-xs self-start"
         >
           <RefreshCw className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`} />
           Refresh
@@ -68,53 +77,50 @@ export default function CasesPage() {
       </div>
 
       {error && (
-        <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-4 text-sm text-rose-200">
+        <div className="rounded-xl bg-[#FEF2F2] border border-[#FECACA] p-4 text-sm text-[#991B1B]">
           {error}
         </div>
       )}
 
-      <div className="rounded-2xl bg-[#111827] border border-slate-800/90 overflow-hidden">
+      <div className="rounded-xl bg-white border border-[#E5E3DD] overflow-hidden">
         {loading ? (
-          <div className="p-8 text-center text-sm text-slate-400 font-mono">
+          <div className="p-10 text-center text-xs font-mono text-[#8C8980]">
             Loading sealed dossiers...
           </div>
         ) : cases.length === 0 ? (
-          <div className="p-10 text-center space-y-3">
-            <p className="text-sm text-slate-300">No dossiers sealed yet.</p>
-            <Link
-              href="/"
-              className="inline-flex items-center gap-1.5 px-4 py-2 rounded-lg text-xs font-semibold bg-sky-500 text-slate-950 hover:bg-sky-400"
-            >
-              Run Your First Audit in Workbench
+          <div className="p-12 text-center space-y-4">
+            <p className="text-sm text-[#66645E]">No sealed dossiers in the ledger yet.</p>
+            <Link href="/workbench" className="btn-primary">
+              Run Your First Audit
             </Link>
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="border-b border-slate-800 text-[11px] font-mono uppercase text-slate-400 bg-[#0B0F17]/60">
+                <tr className="border-b border-[#E5E3DD] text-[10px] font-mono uppercase tracking-wider text-[#8C8980] bg-[#F8F7F4]">
                   <th className="py-3 px-4">Case ID</th>
-                  <th className="py-3 px-4">Workflow & Subject</th>
+                  <th className="py-3 px-4">Workflow &amp; Subject</th>
                   <th className="py-3 px-4">Risk</th>
                   <th className="py-3 px-4">Verdict</th>
-                  <th className="py-3 px-4">SHA-256 Digest</th>
-                  <th className="py-3 px-4 text-right">Inspect</th>
+                  <th className="py-3 px-4">SHA-256</th>
+                  <th className="py-3 px-4 text-right">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-800/70 text-sm">
+              <tbody className="divide-y divide-[#E5E3DD] text-sm">
                 {cases.map((c) => (
-                  <tr key={c.case_id} className="hover:bg-slate-800/30 transition-colors">
-                    <td className="py-3.5 px-4 font-mono text-xs text-sky-300 whitespace-nowrap">
+                  <tr key={c.case_id} className="hover:bg-[#F8F7F4]/80 transition-colors">
+                    <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#9A5B1A] whitespace-nowrap">
                       {c.case_id}
                     </td>
                     <td className="py-3.5 px-4">
-                      <div className="font-medium text-slate-100">{c.title}</div>
-                      <div className="flex items-center gap-2 mt-0.5 text-[11px] font-mono text-slate-400">
+                      <div className="font-medium text-[#141413]">{c.title}</div>
+                      <div className="flex items-center gap-2 mt-0.5 text-[10px] font-mono text-[#8C8980]">
                         <span>
                           {c.workflow === "shipment_audit" ? "PRE-SHIPMENT" : "CARGO CLAIM"}
                         </span>
                         {c.has_vault_envelope && (
-                          <span className="inline-flex items-center gap-1 text-emerald-300">
+                          <span className="inline-flex items-center gap-1 text-[#15803D]">
                             <Lock className="h-3 w-3" /> ML-KEM Vault
                           </span>
                         )}
@@ -124,10 +130,10 @@ export default function CasesPage() {
                       <span
                         className={
                           c.risk_score >= 60
-                            ? "text-rose-400"
+                            ? "text-[#DC2626]"
                             : c.risk_score >= 35
-                              ? "text-amber-300"
-                              : "text-emerald-400"
+                              ? "text-[#D97706]"
+                              : "text-[#16A34A]"
                         }
                       >
                         {c.risk_score}/100
@@ -136,16 +142,27 @@ export default function CasesPage() {
                     <td className="py-3.5 px-4">
                       <VerdictBadge verdict={c.verdict} />
                     </td>
-                    <td className="py-3.5 px-4 font-mono text-xs text-slate-400">
-                      {c.payload_sha256.slice(0, 16)}...
+                    <td className="py-3.5 px-4 font-mono text-xs text-[#66645E]">
+                      {c.payload_sha256.slice(0, 14)}...
                     </td>
-                    <td className="py-3.5 px-4 text-right">
-                      <Link
-                        href={`/cases/${c.case_id}`}
-                        className="inline-flex items-center gap-1 text-xs font-medium text-sky-300 hover:text-sky-200"
-                      >
-                        Dossier <ArrowRight className="h-3.5 w-3.5" />
-                      </Link>
+                    <td className="py-3.5 px-4 text-right whitespace-nowrap">
+                      <div className="inline-flex items-center gap-3">
+                        <Link
+                          href={`/cases/${c.case_id}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-[#141413] hover:text-[#9A5B1A]"
+                        >
+                          Dossier <ArrowRight className="h-3.5 w-3.5" />
+                        </Link>
+                        <button
+                          type="button"
+                          disabled={deletingId === c.case_id}
+                          onClick={() => handleDelete(c.case_id)}
+                          title="Permanently delete dossier and media fingerprints"
+                          className="text-[#8C8980] hover:text-[#DC2626] transition-colors disabled:opacity-40"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </td>
                   </tr>
                 ))}

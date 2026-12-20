@@ -69,6 +69,6 @@
 - [x] **Phase 4A — Real File Forensics & Cross-Claim Duplicate Graph (`PR #5`):** `pypdf` text/producer extraction, Pillow EXIF/C2PA/AI-editor scanning, and SQLite 64-bit `dHash` perceptual duplicate fraud detection (`pytest`: **10/10 passed**).
 - [x] **Phase 4B — Native `themis-mcp` Server (`PR #6`):** JSON-RPC stdio MCP server exposing `themis_audit_shipment`, `themis_audit_claim`, `themis_verify_dossier`, `themis_list_cases` (`pytest`: **11/11 passed**).
 - [x] **Phase 4C — `x402` (Base USDC) + Bittensor `Gamma` Metered API (`PR #7`):** HTTP `402 Payment Required` metered audit endpoints + PQ-signed settlement receipts (`pytest`: **12/12 passed**).
-- [ ] **UI/UX Redesign Pass** (user-directed polish session before recording demo video).
-- [ ] Merge approved PRs #1–#4 into `main` on GitHub.
-- [ ] Record 3-minute walkthrough demo video & submit on HackQuest under **Build with Bittensor Subnets** before Jan 12, 2027, 11:59 PM UTC+8.
+- [x] **UI/UX Redesign Pass (`PR #9`):** Derived Image 7 design system via `/davinci` (`internal/themis-DESIGN.md`), generated bespoke Themis logo/favicon & burnished-bronze backdrop, built editorial Landing (`/`), Legal & Compliance suite (`/terms`, `/privacy`, `/cookies`, Cookie Consent, form consent, `DELETE /api/v1/cases/{id}`), and redesigned `/workbench`, `/cases`, `/cases/[id]`, and `/verify`.
+- [x] Merge approved PRs #1–#7 into `main` on GitHub.
+- [ ] Approve & merge UI Redesign PR (#9) into `main`, record 3-minute walkthrough demo video & submit on HackQuest under **Build with Bittensor Subnets** before Jan 12, 2027, 11:59 PM UTC+8.

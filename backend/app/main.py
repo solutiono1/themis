@@ -119,6 +119,15 @@ async def get_case(case_id: str) -> dict[str, Any]:
     return record
 
 
+@app.delete("/api/v1/cases/{case_id}")
+async def delete_case(case_id: str) -> dict[str, Any]:
+    """Permanently delete a stored case dossier and associated media fingerprints."""
+    deleted = _case_store.delete_case(case_id)
+    if not deleted:
+        raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found")
+    return {"deleted": True, "case_id": case_id}
+
+
 @app.post("/api/v1/verify", response_model=VerifyResponse)
 async def verify_dossier(req: VerifyRequest) -> dict[str, Any]:
     """Verify SHA-256 digest and hybrid Ed25519 + NIST ML-DSA-65 dossier signature."""

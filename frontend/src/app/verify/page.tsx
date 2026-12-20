@@ -117,32 +117,34 @@ export default function VerifyPage() {
   }
 
   return (
-    <div className="space-y-6">
-      <div className="space-y-1">
-        <div className="flex items-center gap-2 text-xs font-mono text-emerald-300 uppercase tracking-wider">
-          <ShieldCheck className="h-3.5 w-3.5" />
-          <span>Zero-Trust Client-Side Cryptographic Verifier</span>
-        </div>
-        <h1 className="text-2xl font-semibold text-slate-50">
-          Offline Post-Quantum Dossier Verification
+    <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-10 space-y-6">
+      <div>
+        <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
+          Zero-Trust Client-Side Cryptography · FIPS 204
+        </p>
+        <h1 className="font-editorial text-4xl sm:text-5xl text-[#141413] mt-1">
+          Offline Post-Quantum Verifier
         </h1>
-        <p className="text-sm text-slate-400 max-w-3xl">
-          Runs <span className="font-mono text-slate-200">SHA-256</span>,{" "}
-          <span className="font-mono text-slate-200">Ed25519</span>, and{" "}
-          <span className="font-mono text-emerald-300">NIST FIPS 204 ML-DSA-65</span> directly in
-          your browser via <span className="font-mono">@noble/post-quantum</span> — zero backend
-          trust or network call required.
+        <p className="text-sm text-[#66645E] max-w-2xl mt-2">
+          Verifies canonical <span className="font-mono text-[#141413]">SHA-256</span>,{" "}
+          <span className="font-mono text-[#141413]">Ed25519</span>, and{" "}
+          <span className="font-mono text-[#141413]">NIST ML-DSA-65</span> directly inside your
+          browser with zero backend trust.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left: Input & Controls */}
-        <div className="lg:col-span-7 rounded-2xl bg-[#111827] border border-slate-800/90 p-5 space-y-4">
+        <div className="lg:col-span-7 rounded-xl bg-white border border-[#E5E3DD] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <label className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium bg-[#0B0F17] hover:bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer">
-              <Upload className="h-3.5 w-3.5 text-sky-400" />
+            <label className="btn-secondary !py-1.5 !px-3 !text-xs cursor-pointer">
+              <Upload className="h-3.5 w-3.5 text-[#9A5B1A]" />
               Upload Dossier `.json`
-              <input type="file" accept=".json,application/json" onChange={handleFileUpload} className="hidden" />
+              <input
+                type="file"
+                accept=".json,application/json"
+                onChange={handleFileUpload}
+                className="hidden"
+              />
             </label>
 
             <div className="flex items-center gap-2">
@@ -150,7 +152,7 @@ export default function VerifyPage() {
                 type="button"
                 disabled={!rawJson.trim()}
                 onClick={handleSimulateTamper}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-amber-500/15 hover:bg-amber-500/25 text-amber-200 border border-amber-500/40 disabled:opacity-40"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-medium bg-[#FFFBEB] hover:bg-[#FEF3C7] text-[#B45309] border border-[#FDE68A] disabled:opacity-40 transition-colors"
               >
                 <Zap className="h-3.5 w-3.5" />
                 Simulate 1-Field Tamper
@@ -159,10 +161,10 @@ export default function VerifyPage() {
                 <button
                   type="button"
                   onClick={handleRestore}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700"
+                  className="btn-secondary !py-1.5 !px-3 !text-xs"
                 >
                   <RotateCcw className="h-3.5 w-3.5" />
-                  Restore Original
+                  Restore
                 </button>
               )}
             </div>
@@ -172,8 +174,8 @@ export default function VerifyPage() {
             rows={16}
             value={rawJson}
             onChange={(e) => setRawJson(e.target.value)}
-            placeholder='Paste a Themis PQ-signed dossier JSON here (or click "Verify Offline in Browser" from any audited case)...'
-            className="w-full rounded-xl bg-[#0B0F17] border border-slate-800 p-3.5 text-xs font-mono text-slate-200 focus:border-sky-500 focus:outline-none"
+            placeholder='Paste a Themis PQ-signed dossier JSON here (or click "Verify Offline" from any audited case)...'
+            className="w-full rounded-lg bg-[#F8F7F4] border border-[#D8D5CD] p-3.5 text-xs font-mono text-[#141413] placeholder:text-[#8C8980] focus:border-[#141413] focus:outline-none"
           />
 
           <div className="flex flex-wrap items-center gap-2.5">
@@ -181,7 +183,7 @@ export default function VerifyPage() {
               type="button"
               disabled={!rawJson.trim() || verifying}
               onClick={() => runClientVerify(rawJson)}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 disabled:opacity-50"
+              className="btn-primary disabled:opacity-50"
             >
               <ShieldCheck className="h-4 w-4" />
               Verify Locally in Browser
@@ -190,7 +192,7 @@ export default function VerifyPage() {
               type="button"
               disabled={!rawJson.trim()}
               onClick={handleServerCrossCheck}
-              className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 disabled:opacity-50"
+              className="btn-secondary disabled:opacity-50"
             >
               <Server className="h-3.5 w-3.5" />
               Cross-Check with Backend
@@ -198,61 +200,60 @@ export default function VerifyPage() {
           </div>
 
           {parseError && (
-            <div className="rounded-xl bg-rose-500/10 border border-rose-500/30 p-3 text-xs font-mono text-rose-200">
+            <div className="rounded-lg bg-[#FEF2F2] border border-[#FECACA] p-3 text-xs font-mono text-[#991B1B]">
               {parseError}
             </div>
           )}
         </div>
 
-        {/* Right: Verification Scorecard */}
         <div className="lg:col-span-5 space-y-4">
           {result ? (
             <div
-              className={`rounded-2xl p-6 border space-y-5 ${
+              className={`rounded-xl p-6 border space-y-5 ${
                 result.valid
-                  ? "bg-emerald-500/10 border-emerald-500/40"
-                  : "bg-rose-500/10 border-rose-500/40"
+                  ? "bg-[#ECFDF3] border-[#BBF7D0]"
+                  : "bg-[#FEF2F2] border-[#FECACA]"
               }`}
             >
               <div className="flex items-center gap-3">
                 {result.valid ? (
-                  <ShieldCheck className="h-8 w-8 text-emerald-400 shrink-0" />
+                  <ShieldCheck className="h-8 w-8 text-[#16A34A] shrink-0" />
                 ) : (
-                  <ShieldX className="h-8 w-8 text-rose-400 shrink-0" />
+                  <ShieldX className="h-8 w-8 text-[#DC2626] shrink-0" />
                 )}
                 <div>
-                  <div className="text-xs font-mono uppercase tracking-wider text-slate-300">
+                  <div className="font-mono text-[10px] uppercase tracking-wider text-[#66645E]">
                     Browser Verification Verdict
                   </div>
                   <h2
-                    className={`text-xl font-bold font-mono ${
-                      result.valid ? "text-emerald-300" : "text-rose-300"
+                    className={`font-editorial text-2xl ${
+                      result.valid ? "text-[#15803D]" : "text-[#B91C1C]"
                     }`}
                   >
-                    {result.valid ? "PQ-VERIFIED · AUTHENTIC" : "TAMPERED · INVALID SEAL"}
+                    {result.valid ? "PQ-Verified · Authentic Seal" : "Tampered · Invalid Seal"}
                   </h2>
                 </div>
               </div>
 
-              <div className="space-y-2.5 text-xs font-mono">
-                <CheckRow label="Canonical JSON SHA-256 Digest" ok={result.sha256_match} />
+              <div className="space-y-2 text-xs font-mono">
+                <CheckRow label="Canonical JSON SHA-256" ok={result.sha256_match} />
                 <CheckRow label="Classical Ed25519 Signature" ok={result.ed25519_valid} />
-                <CheckRow label="Post-Quantum ML-DSA-65 (FIPS 204)" ok={result.ml_dsa_65_valid} />
+                <CheckRow label="NIST ML-DSA-65 (FIPS 204)" ok={result.ml_dsa_65_valid} />
               </div>
 
               {result.computed_sha256 && (
                 <div className="text-[11px] font-mono">
-                  <div className="text-slate-400">Computed Canonical SHA-256</div>
-                  <div className="mt-1 p-2 rounded bg-[#0B0F17]/90 border border-slate-800 break-all text-slate-200">
+                  <div className="text-[#66645E]">Computed Canonical SHA-256</div>
+                  <div className="mt-1 p-2.5 rounded bg-white border border-[#E5E3DD] break-all text-[#141413]">
                     {result.computed_sha256}
                   </div>
                 </div>
               )}
 
               {result.errors.length > 0 && (
-                <div className="space-y-1.5 pt-2 border-t border-rose-500/30">
+                <div className="space-y-1.5 pt-2 border-t border-[#FECACA]">
                   {result.errors.map((e, i) => (
-                    <div key={i} className="text-xs font-mono text-rose-200">
+                    <div key={i} className="text-xs font-mono text-[#991B1B]">
                       • {e}
                     </div>
                   ))}
@@ -260,21 +261,23 @@ export default function VerifyPage() {
               )}
             </div>
           ) : (
-            <div className="rounded-2xl bg-[#111827] border border-slate-800/90 p-6 space-y-2">
-              <h2 className="text-sm font-semibold text-slate-200">Awaiting Signed Dossier</h2>
-              <p className="text-xs text-slate-400 leading-relaxed">
-                Upload or paste a Themis dossier JSON on the left. Click{" "}
-                <span className="text-amber-300 font-mono">Simulate 1-Field Tamper</span> to prove
-                that altering a single risk score or verdict invalidates both classical Ed25519 and
-                NIST ML-DSA-65 signatures immediately.
+            <div className="rounded-xl bg-white border border-[#E5E3DD] p-6 space-y-2">
+              <h2 className="text-sm font-semibold text-[#141413]">Awaiting Signed Dossier</h2>
+              <p className="text-xs text-[#66645E] leading-relaxed">
+                Upload or paste any Themis dossier JSON. Use{" "}
+                <span className="font-mono text-[#B45309]">Simulate 1-Field Tamper</span> to confirm
+                that altering a single score or verdict invalidates both Ed25519 and NIST ML-DSA-65
+                immediately.
               </p>
             </div>
           )}
 
           {serverResult && (
-            <div className="rounded-2xl bg-[#111827] border border-slate-800/90 p-4 text-xs font-mono space-y-1.5">
-              <div className="text-slate-400 uppercase">Backend Cross-Check (/api/v1/verify)</div>
-              <div className={serverResult.valid ? "text-emerald-300" : "text-rose-300"}>
+            <div className="rounded-xl bg-white border border-[#E5E3DD] p-4 text-xs font-mono space-y-1">
+              <div className="text-[#8C8980] uppercase text-[10px]">
+                Backend Cross-Check (/api/v1/verify)
+              </div>
+              <div className={serverResult.valid ? "text-[#15803D]" : "text-[#DC2626]"}>
                 valid={String(serverResult.valid)} · sha256={String(serverResult.sha256_match)} ·
                 ed25519={String(serverResult.ed25519_valid)} · ml_dsa_65=
                 {String(serverResult.ml_dsa_65_valid)}
@@ -289,14 +292,14 @@ export default function VerifyPage() {
 
 function CheckRow({ label, ok }: { label: string; ok: boolean }) {
   return (
-    <div className="flex items-center justify-between p-2.5 rounded-lg bg-[#0B0F17]/80 border border-slate-800">
-      <span className="text-slate-200">{label}</span>
+    <div className="flex items-center justify-between p-2.5 rounded-lg bg-white border border-[#E5E3DD]">
+      <span className="text-[#141413]">{label}</span>
       {ok ? (
-        <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
+        <span className="inline-flex items-center gap-1 text-[#15803D] font-semibold">
           <CheckCircle2 className="h-4 w-4" /> PASS
         </span>
       ) : (
-        <span className="inline-flex items-center gap-1 text-rose-300 font-semibold">
+        <span className="inline-flex items-center gap-1 text-[#DC2626] font-semibold">
           <XCircle className="h-4 w-4" /> FAIL
         </span>
       )}

@@ -259,3 +259,11 @@ class CaseStore:
                     )
                     seen_cases.add(prior_case)
         return matches
+
+    def delete_case(self, case_id: str) -> bool:
+        """Permanently purge a dossier and its associated media_hashes for data deletion requests."""
+        with self._connect() as conn:
+            cur = conn.execute("DELETE FROM dossiers WHERE case_id = ?", (case_id,))
+            conn.execute("DELETE FROM media_hashes WHERE case_id = ?", (case_id,))
+            conn.commit()
+            return cur.rowcount > 0

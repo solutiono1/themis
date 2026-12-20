@@ -69,6 +69,13 @@ export function getCase(caseId: string): Promise<AuditResponse> {
   return requestJson<AuditResponse>(`/api/v1/cases/${encodeURIComponent(caseId)}`);
 }
 
+export function deleteCase(caseId: string): Promise<{ deleted: boolean; case_id: string }> {
+  return requestJson<{ deleted: boolean; case_id: string }>(
+    `/api/v1/cases/${encodeURIComponent(caseId)}`,
+    { method: "DELETE" },
+  );
+}
+
 export function verifyOnServer(dossier: Record<string, unknown>): Promise<VerifyResponse> {
   return requestJson<VerifyResponse>("/api/v1/verify", {
     method: "POST",

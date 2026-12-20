@@ -132,6 +132,17 @@ export interface ThemisDossier {
   telemetry: CostTelemetry;
   bittensor_anchor?: BittensorAnchor;
   subnet_trace: SubnetResult[];
+  artifact_forensics?: {
+    files_inspected: number;
+    duplicate_matches: Array<{
+      filename: string;
+      matched_case_id: string;
+      matched_filename: string;
+      match_type: string;
+      hamming_distance: number;
+    }>;
+    file_reports: Array<Record<string, unknown>>;
+  };
   privacy_controls: {
     tee_enforced: boolean;
     osint_pii_minimized: boolean;
