@@ -96,7 +96,7 @@ export function DossierViewer({ caseId }: { caseId: string }) {
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Case Ledger
         </Link>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleDownload}

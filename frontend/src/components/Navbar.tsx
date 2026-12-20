@@ -48,7 +48,7 @@ export function Navbar() {
           : "border-b border-[#E5E3DD] bg-[#F5F4F1]/92 backdrop-blur-md"
       }`}
     >
-      <div className="w-full px-5 sm:px-10 lg:px-14 h-16 grid grid-cols-2 md:grid-cols-3 items-center">
+      <div className="w-full px-4 sm:px-10 lg:px-14 h-16 flex items-center justify-between md:grid md:grid-cols-3">
         {/* Left: Brand Mark */}
         <div className="flex items-center justify-start">
           <Link
@@ -112,9 +112,10 @@ export function Navbar() {
           <Link
             href="/workbench"
             onClick={() => setMobileOpen(false)}
-            className="btn-primary group !py-2 !px-4 !text-xs !rounded-full"
+            className="btn-primary group !py-2 !px-3.5 sm:!px-4 !text-xs !rounded-full whitespace-nowrap"
           >
-            <span>Open Workbench</span>
+            <span className="hidden sm:inline">Open Workbench</span>
+            <span className="sm:hidden">Workbench</span>
             <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
           </Link>
 

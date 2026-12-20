@@ -371,7 +371,7 @@ export function WorkbenchClient() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-[#3D3B37]">Country</span>
                   <input
@@ -401,7 +401,7 @@ export function WorkbenchClient() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-[#3D3B37]">Shipment Date</span>
                   <input
@@ -481,7 +481,7 @@ export function WorkbenchClient() {
                 </label>
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <label className="block space-y-1">
                   <span className="text-xs font-medium text-[#3D3B37]">Incident Date</span>
                   <input

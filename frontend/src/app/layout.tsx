@@ -35,11 +35,11 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${instrumentSerif.variable} ${inter.variable} ${jetbrainsMono.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col bg-[#F5F4F1] text-[#141413] selection:bg-[#C67B28]/20">
-        <Suspense fallback={<div className="h-16 border-b border-[#E5E3DD] bg-[#F5F4F1]" />}>
+      <body className="min-h-full flex flex-col bg-[#F5F4F1] text-[#141413] selection:bg-[#C67B28]/20 overflow-x-hidden">
+        <Suspense fallback={<div className="h-16 bg-[#F5F4F1]" />}>
           <Navbar />
         </Suspense>
-        <main className="flex-1 w-full">{children}</main>
+        <main className="flex-1 w-full min-w-0">{children}</main>
         <Footer />
         <CookieConsent />
       </body>

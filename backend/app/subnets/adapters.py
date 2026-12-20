@@ -66,7 +66,7 @@ def _deterministic_line_item_audit(context: dict[str, Any]) -> tuple[float, list
 
 
 class SomaBittsAdapter(SubnetAdapter):
-    """SN114 (SOMA / Bitts.io) — Context compression for multi-page packets and claim narratives."""
+    """SN114 (SOMA / Bitts.io): Context compression for multi-page packets and claim narratives."""
 
     subnet_id = "SN114"
     subnet_name = "SOMA / Bitts.io"
@@ -108,7 +108,7 @@ class SomaBittsAdapter(SubnetAdapter):
 
 
 class SayGMAdapter(SubnetAdapter):
-    """SN28 (SayGM) — Phala Intel TDX TEE confidential reasoning & multimodal media forensics."""
+    """SN28 (SayGM): Phala Intel TDX TEE confidential reasoning & multimodal media forensics."""
 
     subnet_id = "SN28"
     subnet_name = "SayGM"
@@ -264,7 +264,7 @@ class SayGMAdapter(SubnetAdapter):
 
 
 class TargonAdapter(SubnetAdapter):
-    """SN4 (Targon) — Confidential Compute enclave verification & PII boundary enforcement."""
+    """SN4 (Targon): Confidential Compute enclave verification & PII boundary enforcement."""
 
     subnet_id = "SN4"
     subnet_name = "Targon"
@@ -344,7 +344,7 @@ class TargonAdapter(SubnetAdapter):
 
 
 class ChutesAdapter(SubnetAdapter):
-    """SN64 (Chutes) — Serverless TEE LLM line-item arithmetic, HS code & damage/cost audit."""
+    """SN64 (Chutes): Serverless TEE LLM line-item arithmetic, HS code & damage/cost audit."""
 
     subnet_id = "SN64"
     subnet_name = "Chutes"
@@ -412,7 +412,7 @@ class ChutesAdapter(SubnetAdapter):
 
 
 class DesearchAdapter(SubnetAdapter):
-    """SN22 (Desearch) — Real-time web, weather/incident, and supplier legitimacy corroboration."""
+    """SN22 (Desearch): Real-time web, weather/incident, and supplier legitimacy corroboration."""
 
     subnet_id = "SN22"
     subnet_name = "Desearch"
@@ -495,7 +495,7 @@ class DesearchAdapter(SubnetAdapter):
 
 
 class DataUniverseAdapter(SubnetAdapter):
-    """SN13 (Macrocosmos Data Universe) — Live HTTP/2 X & Reddit adverse-media sweep."""
+    """SN13 (Macrocosmos Data Universe): Live HTTP/2 X & Reddit adverse-media sweep."""
 
     subnet_id = "SN13"
     subnet_name = "Data Universe"
@@ -607,7 +607,7 @@ class DataUniverseAdapter(SubnetAdapter):
 
 
 class BlockmachineAdapter(SubnetAdapter):
-    """SN19 (Blockmachine) — Keyless decentralized Bittensor Finney JSON-RPC state anchor."""
+    """SN19 (Blockmachine): Keyless decentralized Bittensor Finney JSON-RPC state anchor."""
 
     subnet_id = "SN19"
     subnet_name = "Blockmachine"
@@ -657,7 +657,7 @@ class BlockmachineAdapter(SubnetAdapter):
 
 
 class AlphaRidgeAdapter(SubnetAdapter):
-    """SN45 (AlphaRidge) — Real-time trade, port congestion & commodity disruption signals."""
+    """SN45 (AlphaRidge): Real-time trade, port congestion & commodity disruption signals."""
 
     subnet_id = "SN45"
     subnet_name = "AlphaRidge"

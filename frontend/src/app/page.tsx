@@ -80,21 +80,21 @@ export default function LandingPage() {
       {/* 1. Full-Viewport Editorial Hero with Edge-to-Edge SignalBars */}
       <section className="min-h-[calc(100svh-4rem)] w-full flex flex-col justify-between">
         <div className="flex-1 flex flex-col items-center justify-center px-4 sm:px-6 lg:px-8 max-w-[1200px] mx-auto text-center py-12 sm:py-16">
-          <h1 className="font-editorial text-5xl sm:text-6xl lg:text-[78px] leading-[1.02] tracking-[-0.02em] text-[#141413] max-w-3xl mx-auto">
+          <h1 className="font-editorial text-4xl sm:text-6xl lg:text-[78px] leading-[1.03] tracking-[-0.02em] text-[#141413] max-w-3xl mx-auto">
             Verify every shipment and cargo claim.
           </h1>
 
-          <p className="text-sm sm:text-base text-[#66645E] max-w-xl mx-auto mt-5 leading-relaxed">
+          <p className="text-sm sm:text-base text-[#66645E] max-w-xl mx-auto mt-4 sm:mt-5 leading-relaxed">
             One privacy-preserving adjudication engine across eight Bittensor subnets, sealed with
             post-quantum signatures verifiable offline.
           </p>
 
-          <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-            <Link href="/workbench" className="btn-primary group">
+          <div className="mt-7 sm:mt-8 flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-3">
+            <Link href="/workbench" className="btn-primary group w-full sm:w-auto">
               <span>Open Workbench</span>
               <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-0.5" />
             </Link>
-            <Link href="/verify" className="btn-secondary">
+            <Link href="/verify" className="btn-secondary w-full sm:w-auto">
               <ShieldCheck className="h-4 w-4 text-[#66645E]" />
               <span>Verify Dossier Offline</span>
             </Link>
@@ -103,7 +103,12 @@ export default function LandingPage() {
 
         {/* Full-Bleed Edge-to-Edge Architectural Signal-Bar Strip */}
         <div className="w-full">
-          <SignalBars height={164} />
+          <div className="sm:hidden">
+            <SignalBars height={104} />
+          </div>
+          <div className="hidden sm:block">
+            <SignalBars height={164} />
+          </div>
         </div>
       </section>
 
@@ -146,10 +151,7 @@ export default function LandingPage() {
       {/* 3. Atmospheric Burnished-Bronze Feature Showcase */}
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
         <div className="max-w-xl mb-10">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
-            Unified Shipment Lifecycle
-          </p>
-          <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413] mt-2">
+          <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413]">
             Eight subnets. One sealed verdict.
           </h2>
           <p className="text-sm sm:text-[15px] text-[#66645E] mt-3 leading-relaxed">
@@ -279,10 +281,7 @@ export default function LandingPage() {
       {/* 4. 6-Card Capabilities Bento Grid */}
       <section id="capabilities" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="text-center max-w-xl mx-auto mb-12">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
-            What Themis Verifies
-          </p>
-          <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413] mt-2">
+          <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413]">
             Built for real-world trade integrity.
           </h2>
         </div>
@@ -316,10 +315,7 @@ export default function LandingPage() {
       {/* 5. 6-Card Verifiable Architecture Specs */}
       <section id="architecture" className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-16">
         <div className="text-center max-w-xl mx-auto mb-12">
-          <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
-            Architecture Specifications
-          </p>
-          <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413] mt-2">
+          <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413]">
             Verifiable down to the byte.
           </h2>
         </div>
