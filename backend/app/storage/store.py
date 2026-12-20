@@ -1,4 +1,4 @@
-"""SQLite persistence and upload validation for Themis cases, dossiers, and encrypted vaults."""
+"""Dual-backend persistence (SQLite + PostgreSQL) with per-workspace isolation."""
 
 from __future__ import annotations
 
@@ -6,8 +6,10 @@ import base64
 import json
 import re
 import sqlite3
+import ssl
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, unquote, urlparse
 
 from app.forensics.analyzer import hamming_distance_hex
 from app.models.schemas import AttachmentInput
@@ -23,6 +25,15 @@ ALLOWED_MIME_TYPES = {
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 10 MB per file
 
 _DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "themis.db"
+DEFAULT_WORKSPACE_ID = "default"
+
+
+def sanitize_workspace_id(workspace_id: str | None) -> str:
+    """Normalize and constrain X-Themis-Workspace header values."""
+    if not workspace_id:
+        return DEFAULT_WORKSPACE_ID
+    cleaned = re.sub(r"[^A-Za-z0-9._-]", "", workspace_id.strip())[:64]
+    return cleaned or DEFAULT_WORKSPACE_ID
 
 
 def sanitize_filename(filename: str) -> str:
@@ -67,25 +78,118 @@ def validate_attachments(attachments: list[AttachmentInput]) -> list[AttachmentI
     return validated
 
 
-class CaseStore:
-    """Thread-safe SQLite store for PQ-signed dossiers and optional ML-KEM encrypted vaults."""
+def _connect_postgres(database_url: str) -> Any:
+    """Open a pure-Python pg8000 DB-API connection supporting Neon/Supabase TLS URLs."""
+    import pg8000.dbapi
 
-    def __init__(self, db_path: Path | None = None) -> None:
+    parsed = urlparse(database_url)
+    query = parse_qs(parsed.query)
+    sslmode = (query.get("sslmode") or [""])[0].lower()
+    host = parsed.hostname or "localhost"
+    use_ssl = sslmode not in {"disable", "false", "0"} and (
+        sslmode in {"require", "verify-ca", "verify-full", "prefer"}
+        or "neon.tech" in host
+        or "supabase.co" in host
+        or "supabase.com" in host
+        or "railway.app" in host
+    )
+    ssl_ctx = ssl.create_default_context() if use_ssl else None
+
+    return pg8000.dbapi.connect(
+        user=unquote(parsed.username or ""),
+        password=unquote(parsed.password or ""),
+        host=host,
+        port=parsed.port or 5432,
+        database=unquote((parsed.path or "").lstrip("/")),
+        ssl_context=ssl_ctx,
+        timeout=15,
+    )
+
+
+class CaseStore:
+    """Workspace-isolated store supporting local SQLite and hosted PostgreSQL (Neon/Supabase)."""
+
+    def __init__(
+        self,
+        db_path: Path | None = None,
+        database_url: str | None = None,
+    ) -> None:
+        self.database_url = (database_url or "").strip()
+        self._is_postgres = self.database_url.startswith(("postgres://", "postgresql://"))
+        self.backend_kind = "postgres" if self._is_postgres else "sqlite"
         self.db_path = db_path or _DEFAULT_DB_PATH
-        self.db_path.parent.mkdir(parents=True, exist_ok=True)
+        if not self._is_postgres:
+            self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self._init_schema()
 
-    def _connect(self) -> sqlite3.Connection:
+    def _connect(self) -> Any:
+        if self._is_postgres:
+            return _connect_postgres(self.database_url)
         conn = sqlite3.connect(self.db_path)
         conn.row_factory = sqlite3.Row
         return conn
 
+    def _ph(self) -> str:
+        return "%s" if self._is_postgres else "?"
+
     def _init_schema(self) -> None:
+        if self._is_postgres:
+            conn = self._connect()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS dossiers (
+                        case_id TEXT PRIMARY KEY,
+                        workspace_id TEXT NOT NULL DEFAULT 'default',
+                        workflow TEXT NOT NULL,
+                        title TEXT NOT NULL,
+                        verdict TEXT NOT NULL,
+                        risk_score INTEGER NOT NULL,
+                        payload_sha256 TEXT NOT NULL,
+                        created_at TEXT NOT NULL,
+                        dossier_json TEXT NOT NULL,
+                        vault_json TEXT
+                    )
+                    """
+                )
+                cur.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_dossiers_workspace_created
+                    ON dossiers (workspace_id, created_at DESC)
+                    """
+                )
+                cur.execute(
+                    """
+                    CREATE TABLE IF NOT EXISTS media_hashes (
+                        id SERIAL PRIMARY KEY,
+                        workspace_id TEXT NOT NULL DEFAULT 'default',
+                        case_id TEXT NOT NULL,
+                        filename TEXT NOT NULL,
+                        role TEXT NOT NULL,
+                        sha256 TEXT NOT NULL,
+                        dhash TEXT NOT NULL,
+                        created_at TEXT NOT NULL
+                    )
+                    """
+                )
+                cur.execute(
+                    """
+                    CREATE INDEX IF NOT EXISTS idx_media_hashes_workspace
+                    ON media_hashes (workspace_id)
+                    """
+                )
+                conn.commit()
+            finally:
+                conn.close()
+            return
+
         with self._connect() as conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS dossiers (
                     case_id TEXT PRIMARY KEY,
+                    workspace_id TEXT NOT NULL DEFAULT 'default',
                     workflow TEXT NOT NULL,
                     title TEXT NOT NULL,
                     verdict TEXT NOT NULL,
@@ -101,6 +205,7 @@ class CaseStore:
                 """
                 CREATE TABLE IF NOT EXISTS media_hashes (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    workspace_id TEXT NOT NULL DEFAULT 'default',
                     case_id TEXT NOT NULL,
                     filename TEXT NOT NULL,
                     role TEXT NOT NULL,
@@ -110,46 +215,126 @@ class CaseStore:
                 )
                 """
             )
+            # Safe forward migration for existing local SQLite databases
+            dossier_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(dossiers)").fetchall()
+            }
+            if "workspace_id" not in dossier_cols:
+                conn.execute(
+                    "ALTER TABLE dossiers ADD COLUMN workspace_id TEXT NOT NULL DEFAULT 'default'"
+                )
+            media_cols = {
+                row["name"] for row in conn.execute("PRAGMA table_info(media_hashes)").fetchall()
+            }
+            if "workspace_id" not in media_cols:
+                conn.execute(
+                    "ALTER TABLE media_hashes ADD COLUMN workspace_id TEXT NOT NULL DEFAULT 'default'"
+                )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_dossiers_workspace_created
+                ON dossiers (workspace_id, created_at DESC)
+                """
+            )
+            conn.execute(
+                """
+                CREATE INDEX IF NOT EXISTS idx_media_hashes_workspace
+                ON media_hashes (workspace_id)
+                """
+            )
             conn.commit()
 
     def save_case(
         self,
         signed_dossier: dict[str, Any],
         vault_envelope: dict[str, Any] | None = None,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
-        """Persist a signed dossier and optional ML-KEM-768 vault envelope."""
+        """Persist a signed dossier and optional ML-KEM-768 vault envelope for a workspace."""
+        ws = sanitize_workspace_id(workspace_id)
         sig = signed_dossier.get("signature", {})
+        params = (
+            signed_dossier["case_id"],
+            ws,
+            signed_dossier["workflow"],
+            signed_dossier["title"],
+            signed_dossier["verdict"],
+            int(signed_dossier["risk_score"]),
+            str(sig.get("payload_sha256", "")),
+            signed_dossier["created_at"],
+            json.dumps(signed_dossier, ensure_ascii=False),
+            json.dumps(vault_envelope, ensure_ascii=False)
+            if vault_envelope is not None
+            else None,
+        )
+
+        if self._is_postgres:
+            conn = self._connect()
+            try:
+                cur = conn.cursor()
+                cur.execute(
+                    """
+                    INSERT INTO dossiers (
+                        case_id, workspace_id, workflow, title, verdict, risk_score,
+                        payload_sha256, created_at, dossier_json, vault_json
+                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    ON CONFLICT (case_id) DO UPDATE SET
+                        workspace_id = EXCLUDED.workspace_id,
+                        workflow = EXCLUDED.workflow,
+                        title = EXCLUDED.title,
+                        verdict = EXCLUDED.verdict,
+                        risk_score = EXCLUDED.risk_score,
+                        payload_sha256 = EXCLUDED.payload_sha256,
+                        created_at = EXCLUDED.created_at,
+                        dossier_json = EXCLUDED.dossier_json,
+                        vault_json = EXCLUDED.vault_json
+                    """,
+                    params,
+                )
+                conn.commit()
+            finally:
+                conn.close()
+            return
+
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT OR REPLACE INTO dossiers (
-                    case_id, workflow, title, verdict, risk_score,
+                    case_id, workspace_id, workflow, title, verdict, risk_score,
                     payload_sha256, created_at, dossier_json, vault_json
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """,
-                (
-                    signed_dossier["case_id"],
-                    signed_dossier["workflow"],
-                    signed_dossier["title"],
-                    signed_dossier["verdict"],
-                    int(signed_dossier["risk_score"]),
-                    str(sig.get("payload_sha256", "")),
-                    signed_dossier["created_at"],
-                    json.dumps(signed_dossier, ensure_ascii=False),
-                    json.dumps(vault_envelope, ensure_ascii=False)
-                    if vault_envelope is not None
-                    else None,
-                ),
+                params,
             )
             conn.commit()
 
-    def get_case(self, case_id: str) -> dict[str, Any] | None:
-        """Retrieve stored dossier and optional vault metadata by case_id."""
+    def get_case(
+        self,
+        case_id: str,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
+    ) -> dict[str, Any] | None:
+        """Retrieve stored dossier and optional vault metadata scoped to workspace_id."""
+        ws = sanitize_workspace_id(workspace_id)
+        p = self._ph()
+        sql = f"SELECT dossier_json, vault_json FROM dossiers WHERE case_id = {p} AND workspace_id = {p}"
+
+        if self._is_postgres:
+            conn = self._connect()
+            try:
+                cur = conn.cursor()
+                cur.execute(sql, (case_id, ws))
+                row = cur.fetchone()
+            finally:
+                conn.close()
+            if not row:
+                return None
+            return {
+                "dossier": json.loads(row[0]),
+                "vault_envelope": json.loads(row[1]) if row[1] else None,
+            }
+
         with self._connect() as conn:
-            row = conn.execute(
-                "SELECT dossier_json, vault_json FROM dossiers WHERE case_id = ?",
-                (case_id,),
-            ).fetchone()
+            row = conn.execute(sql, (case_id, ws)).fetchone()
         if not row:
             return None
         return {
@@ -159,19 +344,47 @@ class CaseStore:
             else None,
         }
 
-    def list_cases(self, limit: int = 50) -> list[dict[str, Any]]:
-        """List recent dossiers ordered newest first."""
+    def list_cases(
+        self,
+        limit: int = 50,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
+    ) -> list[dict[str, Any]]:
+        """List recent dossiers ordered newest first within a single workspace."""
+        ws = sanitize_workspace_id(workspace_id)
+        p = self._ph()
+        sql = f"""
+            SELECT case_id, workflow, title, verdict, risk_score,
+                   payload_sha256, created_at, (vault_json IS NOT NULL) AS has_vault
+            FROM dossiers
+            WHERE workspace_id = {p}
+            ORDER BY created_at DESC
+            LIMIT {p}
+        """
+
+        if self._is_postgres:
+            conn = self._connect()
+            try:
+                cur = conn.cursor()
+                cur.execute(sql, (ws, limit))
+                rows = cur.fetchall()
+            finally:
+                conn.close()
+            return [
+                {
+                    "case_id": row[0],
+                    "workflow": row[1],
+                    "title": row[2],
+                    "verdict": row[3],
+                    "risk_score": row[4],
+                    "payload_sha256": row[5],
+                    "created_at": row[6],
+                    "has_vault_envelope": bool(row[7]),
+                }
+                for row in rows
+            ]
+
         with self._connect() as conn:
-            rows = conn.execute(
-                """
-                SELECT case_id, workflow, title, verdict, risk_score,
-                       payload_sha256, created_at, (vault_json IS NOT NULL) AS has_vault
-                FROM dossiers
-                ORDER BY created_at DESC
-                LIMIT ?
-                """,
-                (limit,),
-            ).fetchall()
+            rows = conn.execute(sql, (ws, limit)).fetchall()
         return [
             {
                 "case_id": row["case_id"],
@@ -191,28 +404,42 @@ class CaseStore:
         case_id: str,
         media_records: list[dict[str, str]],
         created_at: str,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> None:
-        """Persist SHA-256 and 64-bit dHash fingerprints for cross-case fraud detection."""
+        """Persist SHA-256 and 64-bit dHash fingerprints scoped to workspace_id."""
         if not media_records:
             return
-        with self._connect() as conn:
-            conn.executemany(
-                """
-                INSERT INTO media_hashes (case_id, filename, role, sha256, dhash, created_at)
-                VALUES (?, ?, ?, ?, ?, ?)
-                """,
-                [
-                    (
-                        case_id,
-                        rec["filename"],
-                        rec.get("role", "other"),
-                        rec["sha256"],
-                        rec.get("dhash", ""),
-                        created_at,
-                    )
-                    for rec in media_records
-                ],
+        ws = sanitize_workspace_id(workspace_id)
+        p = self._ph()
+        sql = f"""
+            INSERT INTO media_hashes (workspace_id, case_id, filename, role, sha256, dhash, created_at)
+            VALUES ({p}, {p}, {p}, {p}, {p}, {p}, {p})
+        """
+        rows_to_insert = [
+            (
+                ws,
+                case_id,
+                rec["filename"],
+                rec.get("role", "other"),
+                rec["sha256"],
+                rec.get("dhash", ""),
+                created_at,
             )
+            for rec in media_records
+        ]
+
+        if self._is_postgres:
+            conn = self._connect()
+            try:
+                cur = conn.cursor()
+                cur.executemany(sql, rows_to_insert)
+                conn.commit()
+            finally:
+                conn.close()
+            return
+
+        with self._connect() as conn:
+            conn.executemany(sql, rows_to_insert)
             conn.commit()
 
     def find_duplicate_media(
@@ -221,12 +448,35 @@ class CaseStore:
         dhash: str,
         exclude_case_id: str | None = None,
         max_hamming: int = 6,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
     ) -> list[dict[str, Any]]:
-        """Find exact SHA-256 or near-duplicate perceptual dHash matches in prior cases."""
-        with self._connect() as conn:
-            rows = conn.execute(
-                "SELECT case_id, filename, role, sha256, dhash, created_at FROM media_hashes"
-            ).fetchall()
+        """Find exact SHA-256 or near-duplicate perceptual dHash matches within workspace_id."""
+        ws = sanitize_workspace_id(workspace_id)
+        p = self._ph()
+        sql = f"SELECT case_id, filename, role, sha256, dhash, created_at FROM media_hashes WHERE workspace_id = {p}"
+
+        if self._is_postgres:
+            conn = self._connect()
+            try:
+                cur = conn.cursor()
+                cur.execute(sql, (ws,))
+                raw_rows = cur.fetchall()
+            finally:
+                conn.close()
+            rows = [
+                {
+                    "case_id": r[0],
+                    "filename": r[1],
+                    "role": r[2],
+                    "sha256": r[3],
+                    "dhash": r[4],
+                    "created_at": r[5],
+                }
+                for r in raw_rows
+            ]
+        else:
+            with self._connect() as conn:
+                rows = [dict(r) for r in conn.execute(sql, (ws,)).fetchall()]
 
         matches: list[dict[str, Any]] = []
         seen_cases: set[str] = set()
@@ -260,10 +510,31 @@ class CaseStore:
                     seen_cases.add(prior_case)
         return matches
 
-    def delete_case(self, case_id: str) -> bool:
-        """Permanently purge a dossier and its associated media_hashes for data deletion requests."""
+    def delete_case(
+        self,
+        case_id: str,
+        workspace_id: str = DEFAULT_WORKSPACE_ID,
+    ) -> bool:
+        """Permanently purge a dossier and its media_hashes within workspace_id."""
+        ws = sanitize_workspace_id(workspace_id)
+        p = self._ph()
+        del_dossiers = f"DELETE FROM dossiers WHERE case_id = {p} AND workspace_id = {p}"
+        del_media = f"DELETE FROM media_hashes WHERE case_id = {p} AND workspace_id = {p}"
+
+        if self._is_postgres:
+            conn = self._connect()
+            try:
+                cur = conn.cursor()
+                cur.execute(del_dossiers, (case_id, ws))
+                deleted = cur.rowcount > 0
+                cur.execute(del_media, (case_id, ws))
+                conn.commit()
+                return deleted
+            finally:
+                conn.close()
+
         with self._connect() as conn:
-            cur = conn.execute("DELETE FROM dossiers WHERE case_id = ?", (case_id,))
-            conn.execute("DELETE FROM media_hashes WHERE case_id = ?", (case_id,))
+            cur = conn.execute(del_dossiers, (case_id, ws))
+            conn.execute(del_media, (case_id, ws))
             conn.commit()
             return cur.rowcount > 0
