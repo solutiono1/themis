@@ -1,104 +1,141 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
-import { Scale, ShieldCheck, FolderClock, Activity } from "lucide-react";
+import { ArrowRight, Menu, X } from "lucide-react";
 import { getHealth } from "@/lib/api";
 import type { HealthResponse } from "@/lib/types";
 
-const NAV_ITEMS = [
-  { href: "/", label: "Workbench", icon: Activity },
-  { href: "/cases", label: "Case Ledger", icon: FolderClock },
-  { href: "/verify", label: "PQC Verifier", icon: ShieldCheck },
+const NAV_LINKS = [
+  { href: "/#capabilities", label: "What We Verify" },
+  { href: "/#architecture", label: "Subnets" },
+  { href: "/#faq", label: "FAQ" },
 ];
 
 export function Navbar() {
   const pathname = usePathname();
+  const isLanding = pathname === "/";
   const [health, setHealth] = useState<HealthResponse | null>(null);
-  const [offline, setOffline] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
-    let mounted = true;
+    if (isLanding) return;
+    let active = true;
     getHealth()
       .then((res) => {
-        if (mounted) {
-          setHealth(res);
-          setOffline(false);
-        }
+        if (active) setHealth(res);
       })
       .catch(() => {
-        if (mounted) setOffline(true);
+        // Offline badge handled quietly
       });
     return () => {
-      mounted = false;
+      active = false;
     };
-  }, []);
+  }, [isLanding]);
 
-  const configuredCount = health
+  const configured = health
     ? Object.values(health.subnets_live_configured).filter(Boolean).length
-    : 0;
+    : null;
 
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-800/80 bg-[#0B0F17]/90 backdrop-blur-md">
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-        <Link href="/" className="flex items-center gap-3 group">
-          <div className="h-9 w-9 rounded-lg bg-slate-900 border border-slate-700/80 flex items-center justify-center text-sky-400 group-hover:border-sky-500/60 transition-colors">
-            <Scale className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-base font-semibold tracking-tight text-slate-100">
-                THEMIS
-              </span>
-              <span className="hidden sm:inline-block text-[10px] font-mono uppercase tracking-wider px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-300 border border-sky-500/20">
-                FIPS 203/204
-              </span>
-            </div>
-            <p className="text-xs text-slate-400 hidden md:block">
-              Bittensor Multi-Subnet Trade & Claim Adjudicator
-            </p>
-          </div>
-        </Link>
+    <header
+      className={`sticky top-0 z-40 w-full transition-colors ${
+        isLanding
+          ? "bg-[#F5F4F1]/85 backdrop-blur-md"
+          : "border-b border-[#E5E3DD] bg-[#F5F4F1]/92 backdrop-blur-md"
+      }`}
+    >
+      <div className="w-full px-4 sm:px-10 lg:px-14 h-16 flex items-center justify-between md:grid md:grid-cols-3">
+        {/* Left: Brand Mark */}
+        <div className="flex items-center justify-start">
+          <Link
+            href="/"
+            onClick={() => setMobileOpen(false)}
+            className="flex items-center gap-2.5 group shrink-0"
+          >
+            <Image
+              src="/themis-logo.png"
+              alt="Themis emblem"
+              width={28}
+              height={28}
+              className="rounded-md border border-[#E5E3DD] group-hover:border-[#141413] transition-colors"
+            />
+            <span className="font-mono text-xs font-semibold tracking-[0.16em] uppercase text-[#141413]">
+              THEMIS
+            </span>
+          </Link>
+        </div>
 
-        <nav className="flex items-center gap-1 sm:gap-2">
-          {NAV_ITEMS.map(({ href, label, icon: Icon }) => {
-            const active = href === "/" ? pathname === "/" : pathname.startsWith(href);
+        {/* Center: Clean Centered Nav Links (Image 1 layout) */}
+        <nav className="hidden md:flex items-center justify-center gap-7">
+          {NAV_LINKS.map((item) => {
+            const active =
+              !item.href.includes("#") &&
+              (item.href === "/" ? pathname === "/" : pathname.startsWith(item.href));
             return (
               <Link
-                key={href}
-                href={href}
-                className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                key={item.href}
+                href={item.href}
+                className={`text-[13px] font-medium whitespace-nowrap transition-colors ${
                   active
-                    ? "bg-slate-800 text-slate-100 border border-slate-700"
-                    : "text-slate-400 hover:text-slate-100 hover:bg-slate-900"
+                    ? "text-[#141413]"
+                    : "text-[#66645E] hover:text-[#141413]"
                 }`}
               >
-                <Icon className="h-4 w-4" />
-                <span>{label}</span>
+                {item.label}
               </Link>
             );
           })}
         </nav>
 
-        <div className="hidden lg:flex items-center gap-2">
-          {offline ? (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-mono bg-rose-500/10 text-rose-300 border border-rose-500/30">
-              <span className="h-2 w-2 rounded-full bg-rose-400" />
-              API Offline (start :8000)
-            </span>
-          ) : health ? (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-mono bg-emerald-500/10 text-emerald-300 border border-emerald-500/30">
-              <span className="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" />
-              {configuredCount}/8 Subnets Configured
-            </span>
-          ) : (
-            <span className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-xs font-mono bg-slate-800 text-slate-400 border border-slate-700">
-              Connecting...
+        {/* Right: Actions + Mobile Toggle */}
+        <div className="flex items-center justify-end gap-3">
+          {!isLanding && configured !== null && (
+            <span className="hidden lg:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border border-[#E5E3DD] bg-white font-mono text-[10px] uppercase tracking-wider text-[#66645E]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#16A34A]" />
+              {configured}/8 Subnets Ready
             </span>
           )}
+
+          <Link
+            href="/workbench"
+            onClick={() => setMobileOpen(false)}
+            className="btn-primary group !py-2 !px-3.5 sm:!px-4 !text-xs !rounded-full whitespace-nowrap"
+          >
+            <span className="hidden sm:inline">Open Workbench</span>
+            <span className="sm:hidden">Workbench</span>
+            <ArrowRight className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-0.5" />
+          </Link>
+
+          <button
+            type="button"
+            onClick={() => setMobileOpen((prev) => !prev)}
+            aria-label={mobileOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileOpen}
+            className="md:hidden inline-flex items-center justify-center h-9 w-9 rounded-md border border-[#D8D5CD] bg-white text-[#141413] hover:bg-[#ECEAE4] transition-colors"
+          >
+            {mobileOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
       </div>
+
+      {/* Mobile Navigation Drawer */}
+      {mobileOpen && (
+        <nav className="md:hidden border-t border-[#E5E3DD] bg-[#F5F4F1] px-5 py-3 space-y-1">
+          {NAV_LINKS.map((item) => (
+            <Link
+              key={item.href}
+              href={item.href}
+              onClick={() => setMobileOpen(false)}
+              className="block py-2.5 px-3 rounded-md text-sm font-medium text-[#3D3B37] hover:bg-white hover:text-[#141413] transition-colors"
+            >
+              {item.label}
+            </Link>
+          ))}
+        </nav>
+      )}
     </header>
   );
 }

@@ -104,7 +104,11 @@ class ThemisOrchestrator:
             AlphaRidgeAdapter(),
         ]
 
-    async def run_shipment_audit(self, payload: ShipmentAuditInput) -> dict[str, Any]:
+    async def run_shipment_audit(
+        self,
+        payload: ShipmentAuditInput,
+        workspace_id: str = "default",
+    ) -> dict[str, Any]:
         """Execute Workflow 1 (Pre-Shipment & Customs Gate) and persist PQ-sealed dossier."""
         validated_atts = validate_attachments(payload.attachments)
         ctx = payload.model_copy(update={"attachments": validated_atts}).model_dump()
@@ -117,14 +121,19 @@ class ThemisOrchestrator:
             exposure_usd=exposure_usd,
             context=ctx,
             encrypt_vault=payload.encrypt_vault,
+            workspace_id=workspace_id,
         )
 
-    async def run_claim_audit(self, payload: ClaimAuditInput) -> dict[str, Any]:
+    async def run_claim_audit(
+        self,
+        payload: ClaimAuditInput,
+        workspace_id: str = "default",
+    ) -> dict[str, Any]:
         """Execute Workflow 2 (Cargo & Damage Claim Gate) and persist PQ-sealed dossier."""
         validated_atts = validate_attachments(payload.attachments)
         ctx = payload.model_copy(update={"attachments": validated_atts}).model_dump()
         ctx["workflow"] = "claim_audit"
-        title = f"{payload.claimant_name} — {payload.policy_number}"
+        title = f"{payload.claimant_name} | {payload.policy_number}"
         exposure_usd = payload.claimed_amount_usd
         return await self._execute_pipeline(
             workflow="claim_audit",
@@ -132,6 +141,7 @@ class ThemisOrchestrator:
             exposure_usd=exposure_usd,
             context=ctx,
             encrypt_vault=payload.encrypt_vault,
+            workspace_id=workspace_id,
         )
 
     async def _execute_pipeline(
@@ -141,13 +151,16 @@ class ThemisOrchestrator:
         exposure_usd: float,
         context: dict[str, Any],
         encrypt_vault: bool,
+        workspace_id: str = "default",
     ) -> dict[str, Any]:
         started = time.perf_counter()
 
         # Step 0: Deterministic local artifact forensics (PDF extraction, EXIF/C2PA, dHash duplicate graph)
         forensics = analyze_case_attachments(
             context.get("attachments", []),
-            find_duplicates_fn=self.store.find_duplicate_media,
+            find_duplicates_fn=lambda sha256, dhash: self.store.find_duplicate_media(
+                sha256=sha256, dhash=dhash, workspace_id=workspace_id
+            ),
         )
         if forensics["extracted_pdf_text"]:
             target_field = "invoice_text" if workflow == "shipment_audit" else "repair_invoice_text"
@@ -267,11 +280,16 @@ class ThemisOrchestrator:
         }
 
         signed_dossier = self.pqc.sign_dossier(unsigned_dossier)
-        self.store.save_case(signed_dossier, vault_envelope=vault_envelope)
+        self.store.save_case(
+            signed_dossier,
+            vault_envelope=vault_envelope,
+            workspace_id=workspace_id,
+        )
         self.store.record_media_hashes(
             case_id=case_id,
             media_records=forensics["media_to_record"],
             created_at=created_at,
+            workspace_id=workspace_id,
         )
 
         return {

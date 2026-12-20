@@ -8,6 +8,11 @@ class Settings(BaseSettings):
 
     themis_env: str = "development"
     themis_subnet_timeout_seconds: float = 25.0
+    database_url: str = ""
+    cors_origins: str = (
+        "http://localhost:3000,http://127.0.0.1:3000,"
+        "http://localhost:3001,http://127.0.0.1:3001"
+    )
 
     # Live Bittensor Subnet Config
     saygm_api_key: str = ""

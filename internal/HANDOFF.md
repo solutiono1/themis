@@ -1,28 +1,23 @@
 # Themis — Agent & Orchestrator Handoff
 
-> **Last Updated:** 2026-12-20 15:15 UTC+1  
-> **Current Phase:** Entire Backend + Forensics + MCP + x402/Gamma Complete (`pytest`: 12/12 passed) → Next: User-Directed UI/UX Redesign, PR Merges & Demo Video  
+> **Last Updated:** 2026-12-20 19:38 UTC+1  
+> **Current Phase:** Full Product & Editorial UI/UX Redesign Complete → Ready for Visual Preview, PR #9 Merge, Demo Video & HackQuest Submission  
 > **Workspace Path:** `C:\Users\USER\themis`  
-> **Active Git Branch:** `feat/phase-4c-x402-gamma` (stacked on `feat/phase-4b-mcp-server`)
+> **Active Git Branch:** `feat/ui-ux-redesign` (branched from `main` at `9d1b46c`)
 
 ---
 
 ## 1. Current Verified State
-- **Git & PR Stack (all authored strictly as `solutiono1`, none merged yet):**
-  - PR #1 (`feat/phase-1-core-engine` → `main`) — Core PQC, schemas, SQLite, 7-subnet orchestrator
-  - PR #2 (`feat/phase-2-live-subnets` → `feat/phase-1-core-engine`) — Live SN28, SN13 HTTP/2, SN4 `/tha/v3`, SN19 Finney RPC
-  - PR #3 (`feat/phase-3-frontend-ui` → `feat/phase-2-live-subnets`) — Initial Next.js Workbench, Case Ledger, Dossier & `/verify`
-  - PR #4 (`feat/phase-4-hardening-and-docs` → `feat/phase-3-frontend-ui`) — `/api/v1/pqc/public-keys`, CORS `:3001`, MIT `LICENSE`, `README.md`, `PITCH_AND_GTM.md`, `DEMO_SCRIPT.md`
-  - PR #5 (`feat/phase-4a-file-forensics` → `feat/phase-4-hardening-and-docs`) — `pypdf` extraction, Pillow EXIF/C2PA/AI-editor scanner, SQLite `media_hashes` 64-bit `dHash` cross-case duplicate fraud graph
-  - PR #6 (`feat/phase-4b-mcp-server` → `feat/phase-4a-file-forensics`) — Native stdio JSON-RPC 2.0 `themis-mcp` server (`4` tools)
-  - PR #7 (`feat/phase-4c-x402-gamma` → `feat/phase-4b-mcp-server`) — `x402` Base USDC + Bittensor `Gamma` HTTP `402` metered enterprise audit API
-- **Backend Tests (`pytest`): 12/12 passed.**
-- **Local Dev Servers:** FastAPI on `:8010`, Next.js on `:3001` (`frontend/.env.local` points to `http://127.0.0.1:8010`).
+- **`main` (`9d1b46c`):** Contains all merged backend, live subnet, PQC, forensics, MCP, x402/Gamma, and docs work (PRs #1, #8, #3, #4, #5, #6, #7 — all authored strictly as `solutiono1`).
+- **`feat/ui-ux-redesign` (PR #9):**
+  - Derived complete 9-section design system via `/davinci` in `internal/themis-DESIGN.md` from user's Image 7 reference (warm alabaster `#F5F4F1`, crisp white `#FFFFFF`, obsidian `#141413`, burnished bronze `#1C1208` → `#C67B28`, `Instrument Serif` + `Inter` + `JetBrains Mono`).
+  - Generated bespoke **Themis** geometric scales logo (`frontend/public/themis-logo.png`, `src/app/icon.png`, `src/app/favicon.ico`) and fluted bronze backdrop (`frontend/public/bronze-backdrop.jpg`).
+  - Built editorial Landing Page (`/`), redesigned `/workbench`, `/cases` (with live Delete), `/cases/[id]` (with Artifact Forensics), `/verify` (pure browser PQC verifier), and legal compliance pages (`/terms`, `/privacy`, `/cookies` + Cookie Consent Banner + Workbench form consent + `DELETE /api/v1/cases/{id}`).
+- **Tests:** Backend `pytest` **12/12 passed**; Frontend `eslint` + `next build` verified cleanly.
 
 ---
 
-## 2. Exact Next Steps
-1. **User-Directed UI/UX Redesign Pass:** User will provide visual references, layout direction, and design skills to overhaul the Next.js frontend into an institutional $100M product (also surfacing the new `artifact_forensics` / cross-case duplicate graph, `themis-mcp` snippet, and `x402`/Gamma metered pricing!).
-2. **Merge Approved PRs (#1 → #7) into `main`** when user gives the go-ahead.
-3. *(Optional)* Claim Desearch's free $20 *"Support in Public"* credits at `console.desearch.ai` so `SN22` flips to 5th live `HTTP 200` subnet.
-4. **Record 3-Minute Demo Video** and submit on HackQuest before Jan 12, 2027, 11:59 PM UTC+8.
+## 2. Final Steps Before Jan 12, 2027 Submission
+1. Preview live at `http://localhost:3001` (with FastAPI on `http://127.0.0.1:8010`) and approve merging PR #9 into `main`.
+2. *(Optional)* Claim Desearch's free $20 *"Support in Public"* credits at `console.desearch.ai` so `SN22` flips to 5th live `HTTP 200` subnet.
+3. Record 3-minute demo video using `internal/DEMO_SCRIPT.md` and submit on HackQuest under **Build with Bittensor Subnets**.

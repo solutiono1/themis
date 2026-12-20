@@ -160,3 +160,9 @@ def test_cross_case_perceptual_duplicate_photo_fraud(tmp_path: Path, monkeypatch
     assert dups[0]["match_type"] == "perceptual_dhash"
     assert d2["verdict"] == "ESCALATE_SIU"
     assert any("CROSS-CASE DUPLICATE MEDIA DETECTED" in f for f in d2["flags"])
+
+    # Verify DELETE /api/v1/cases/{case_id} permanently purges dossier & media_hashes
+    del_resp = client.delete(f"/api/v1/cases/{d1['case_id']}")
+    assert del_resp.status_code == 200
+    assert del_resp.json() == {"deleted": True, "case_id": d1["case_id"]}
+    assert client.get(f"/api/v1/cases/{d1['case_id']}").status_code == 404

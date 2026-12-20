@@ -11,11 +11,33 @@ import type {
 export const API_BASE =
   process.env.NEXT_PUBLIC_THEMIS_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
 
+const WORKSPACE_STORAGE_KEY = "themis_workspace_id";
+
+export function getWorkspaceId(): string {
+  if (typeof window === "undefined") return "default";
+  try {
+    let existing = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    if (!existing) {
+      const rand =
+        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
+          : Math.random().toString(36).slice(2, 14);
+      existing = `ws_${rand}`;
+      window.localStorage.setItem(WORKSPACE_STORAGE_KEY, existing);
+    }
+    return existing;
+  } catch {
+    return "default";
+  }
+}
+
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
+  const workspaceId = getWorkspaceId();
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
+      "X-Themis-Workspace": workspaceId,
       ...(init?.headers ?? {}),
     },
     cache: "no-store",
@@ -67,6 +89,13 @@ export function listCases(limit = 30): Promise<CaseSummary[]> {
 
 export function getCase(caseId: string): Promise<AuditResponse> {
   return requestJson<AuditResponse>(`/api/v1/cases/${encodeURIComponent(caseId)}`);
+}
+
+export function deleteCase(caseId: string): Promise<{ deleted: boolean; case_id: string }> {
+  return requestJson<{ deleted: boolean; case_id: string }>(
+    `/api/v1/cases/${encodeURIComponent(caseId)}`,
+    { method: "DELETE" },
+  );
 }
 
 export function verifyOnServer(dossier: Record<string, unknown>): Promise<VerifyResponse> {

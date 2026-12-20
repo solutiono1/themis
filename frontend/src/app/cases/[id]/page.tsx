@@ -18,8 +18,10 @@ export default function CaseDetailPage({
   return (
     <Suspense
       fallback={
-        <div className="rounded-2xl bg-[#111827] border border-slate-800 p-10 text-center font-mono text-sm text-slate-400">
-          Loading forensic dossier...
+        <div className="max-w-[1280px] mx-auto px-4 sm:px-6 lg:px-8 py-12">
+          <div className="rounded-xl bg-white border border-[#E5E3DD] p-10 text-center font-mono text-xs text-[#8C8980]">
+            Loading forensic dossier...
+          </div>
         </div>
       }
     >
