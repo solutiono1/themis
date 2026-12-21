@@ -93,7 +93,13 @@ def _connect_postgres(database_url: str) -> Any:
         or "supabase.com" in host
         or "railway.app" in host
     )
-    ssl_ctx = ssl.create_default_context() if use_ssl else None
+    ssl_ctx = None
+    if use_ssl:
+        ssl_ctx = ssl.create_default_context()
+        if sslmode not in {"verify-ca", "verify-full"}:
+            # Match libpq sslmode=require semantics for Supabase Supavisor pooler CA chains
+            ssl_ctx.check_hostname = False
+            ssl_ctx.verify_mode = ssl.CERT_NONE
 
     return pg8000.dbapi.connect(
         user=unquote(parsed.username or ""),
