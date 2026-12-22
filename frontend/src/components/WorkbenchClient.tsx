@@ -101,12 +101,12 @@ const DEFAULT_CLAIM: ClaimAuditInput = {
 
 const PIPELINE_SUBNETS = [
   { id: "SN114", name: "SOMA / Bitts", role: "Context Compression" },
-  { id: "SN28", name: "SayGM TEE", role: "Multimodal Forensics" },
-  { id: "SN4", name: "Targon", role: "Confidential Enclave" },
-  { id: "SN64", name: "Chutes", role: "Line-Item & HS Audit" },
+  { id: "SN28", name: "SayGM", role: "Case & Photo Review" },
+  { id: "SN4", name: "Targon", role: "Availability Check" },
+  { id: "SN64", name: "Chutes", role: "Case Review" },
   { id: "SN22", name: "Desearch", role: "Web Corroboration" },
   { id: "SN13", name: "Data Universe", role: "Social Adverse Media" },
-  { id: "SN19", name: "Blockmachine", role: "Finney Block Anchor" },
+  { id: "SN19", name: "Blockmachine", role: "Finney Block Reference" },
   { id: "SN45", name: "AlphaRidge", role: "Corridor Signals" },
 ];
 
@@ -210,7 +210,7 @@ export function WorkbenchClient() {
       setClaim(scenario.payload as ClaimAuditInput);
     }
     setRunning(true);
-    setRunningLabel(`Auditing "${scenario.label}" across 8 Bittensor subnets...`);
+    setRunningLabel(`Auditing "${scenario.label}" across Bittensor subnets...`);
     try {
       const res = await runDemo(scenario.id);
       setResult(res);
@@ -232,8 +232,8 @@ export function WorkbenchClient() {
     setRunning(true);
     setRunningLabel(
       workflow === "shipment_audit"
-        ? "Auditing Pre-Shipment Gate across 8 Bittensor subnets..."
-        : "Adjudicating Cargo Claim across 8 Bittensor subnets...",
+        ? "Auditing Pre-Shipment Gate across Bittensor subnets..."
+        : "Adjudicating Cargo Claim across Bittensor subnets...",
     );
     try {
       const res =
@@ -478,7 +478,7 @@ export function WorkbenchClient() {
               </div>
 
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-[#3D3B37]">Invoice / BoL Text (TEE)</span>
+                <span className="text-xs font-medium text-[#3D3B37]">Invoice / BoL Text</span>
                 <textarea
                   rows={3}
                   value={shipment.invoice_text || ""}
@@ -568,7 +568,7 @@ export function WorkbenchClient() {
               </label>
 
               <label className="block space-y-1">
-                <span className="text-xs font-medium text-[#3D3B37]">Claim Narrative (TEE)</span>
+                <span className="text-xs font-medium text-[#3D3B37]">Claim Narrative</span>
                 <textarea
                   rows={3}
                   value={claim.claim_narrative || ""}
@@ -719,7 +719,7 @@ export function WorkbenchClient() {
             ) : (
               <>
                 <Play className="h-4 w-4" />
-                <span>Run 8-Subnet Audit &amp; PQ Seal</span>
+                <span>Run Audit &amp; PQ Seal</span>
               </>
             )}
           </button>
@@ -892,7 +892,7 @@ export function WorkbenchClient() {
             <div className="rounded-xl bg-white border border-[#E5E3DD] p-6 space-y-5">
               <div>
                 <h3 className="font-editorial text-2xl text-[#141413]">
-                  Ready across 8 Bittensor subnets.
+                  Ready across Bittensor subnets.
                 </h3>
                 <p className="text-sm text-[#66645E] mt-1">
                   Select a scenario above or submit a custom shipment or cargo claim to inspect live

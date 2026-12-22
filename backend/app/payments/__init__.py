@@ -1,1 +1,1 @@
-"""x402 (HTTP 402 Base USDC) and Bittensor Gamma ($1 credit) metered billing primitives."""
+"""x402 (HTTP 402, USDC on Base) payments for the metered endpoints."""

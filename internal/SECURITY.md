@@ -1,6 +1,6 @@
 # Themis — Security & Post-Quantum Cryptography Architecture
 
-> **Last Updated:** 2026-12-14
+> **Last Updated:** 2026-12-22
 
 ---
 
@@ -8,13 +8,25 @@
 
 1. **PII / Commercial IP Leakage to Public Miners:**
    - *Risk:* Sending unredacted bills of lading, tax IDs, bank details, or policyholder PII to arbitrary anonymous miners violates GDPR, HIPAA, and corporate NDAs.
-   - *Control:* Sensitive extraction & reasoning steps route strictly to hardware-attested Confidential Computing environments (**Targon SN4** Intel TDX / NVIDIA Confidential Computing and TEE-backed **Chutes SN64** endpoints). Non-TEE OSINT subnets (**Desearch SN22**, **Data Universe SN13**, **AlphaRidge SN45**) receive **minimized/redacted entity queries** (company name, port, date, city, event type)—never raw customer PII or full invoices.
+   - *Control:* Case text goes to **SayGM SN28** (plus up to two photos) and **Chutes SN64**. Both advertise confidential computing, but **Themis does not verify attestation**, so every dossier records `tee_attestation_verified: false`. **Targon SN4** receives no case data. Search subnets (**Desearch SN22**, **Data Universe SN13**) receive **minimized/redacted entity queries** (company name, port, date, city, event type)—never raw customer PII or full invoices.
 2. **Long-Term Evidence Tampering & "Harvest Now, Decrypt Later" (7–10 Year Retention):**
    - *Risk:* Customs filings, trade-finance audits, and insurance claim records must remain legally verifiable and confidential for up to 10 years. Classical RSA/ECDSA signatures and key exchanges captured today risk future quantum forgery or decryption.
    - *Control:* **Hybrid Post-Quantum Sealing & Encryption** using finalized NIST standards.
 3. **API Key & Secret Isolation:**
    - All Bittensor subnet keys (`CHUTES_API_KEY`, `BITMIND_API_KEY`, `DESEARCH_API_KEY`, `TARGON_API_KEY`, `MACROCOSMOS_API_KEY`, `ALPHARIDGE_API_KEY`, `BITTS_API_KEY`) live strictly server-side in `backend/.env` (gitignored) and are never exposed to `frontend/` or client bundles.
-4. **Input Validation & Upload Safety:**
+4. **Signing Keys:**
+   - Hosted servers load keys from `THEMIS_KEYS_JSON` or `THEMIS_KEY_FILE` and refuse to start without them. Verifiers accept only trusted key IDs (`THEMIS_TRUSTED_KEY_IDS`, `NEXT_PUBLIC_THEMIS_TRUSTED_KEY_IDS`).
+5. **Workspaces:**
+   - Account workspaces need a Supabase access token that the backend checks. Guest workspaces are random IDs that act as passwords.
+6. **Plaintext Dossier:**
+   - Claimant, policy number, invoice text, narrative, line items and bank details stay out of the readable dossier. They are kept only in the ML-KEM vault, when it is on. Rows created before this change still hold them.
+7. **Payments:**
+   - Off by default. In `x402` mode a facilitator verifies and settles each payment, and each payment can be used once.
+8. **Database:**
+   - The Postgres server certificate is always verified on public hosts, and RLS is enabled on all tables with no policies.
+9. **Abuse Limits:**
+   - Per-caller and total audit rate limits, body size, attachment count, text length and image pixel limits. Counters are per process.
+10. **Input Validation & Upload Safety:**
    - Enforce MIME allowlists (`image/png`, `image/jpeg`, `image/webp`, `application/pdf`, `application/json`), strict max file size (`10 MB` default), and filename sanitization on all uploaded claim/shipment artifacts.
 
 ---
@@ -22,11 +34,11 @@
 ## 2. Post-Quantum Cryptography (PQC) Design
 
 ### A. Hybrid Evidence Dossier Signatures (NIST FIPS 204 `ML-DSA` + `Ed25519`)
-Every finalized Themis Dossier computes a canonical JSON representation (sorted keys, UTF-8, excluding the `signature` block), hashes it with **SHA-256**, and signs the digest with **two independent keys**:
+Every finalized Themis Dossier computes a canonical JSON representation (RFC 8785, excluding the `signature` block), hashes it with **SHA-256**, and signs the digest with **two independent keys**:
 1. **Classical:** `Ed25519` (via Python `cryptography` / Node WebCrypto or `@noble/curves`)
 2. **Post-Quantum:** `ML-DSA-65` (NIST FIPS 204, Security Category 3)
 
-**Verification Rule:** Both signatures MUST pass against the canonical dossier hash for a dossier to display `PQ-VERIFIED`. If either classical or post-quantum crypto is ever broken, the other still guarantees integrity.
+**Verification Rule:** Both signatures MUST pass against the canonical dossier hash and the signer MUST be a trusted key for a dossier to display `PQ-VERIFIED`. If either classical or post-quantum crypto is ever broken, the other still guarantees integrity.
 
 ### B. Post-Quantum Evidence Vault Encapsulation (NIST FIPS 203 `ML-KEM` + `AES-256-GCM`)
 When archiving sensitive raw invoices/claim attachments or preparing encrypted vault exports:

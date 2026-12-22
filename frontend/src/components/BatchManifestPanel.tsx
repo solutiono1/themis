@@ -60,7 +60,7 @@ export function BatchManifestPanel({
             </h2>
             <p className="text-xs text-[#66645E] mt-1">
               Screen an entire shipment manifest CSV for controlled HS codes, shell domains, value
-              anomalies, and corridor risks, then escalate flagged rows to full 8-subnet PQC audit.
+              anomalies, and corridor risks, then escalate flagged rows to a full audit.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2 shrink-0">

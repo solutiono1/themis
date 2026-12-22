@@ -39,12 +39,11 @@ def _extract_json_object(raw_text: str) -> dict[str, Any]:
 
 
 class SomaBittsAdapter(SubnetAdapter):
-    """SN114 (SOMA / Bitts.io): Context compression for multi-page packets and claim narratives."""
+    """SN114 (SOMA / Bitts.io): Context compression. Not integrated yet."""
 
     subnet_id = "SN114"
     subnet_name = "SOMA / Bitts.io"
     role = "Context Compression & Packet Reduction"
-    requires_tee = True
     estimated_live_usd = 0.004
     web2_baseline_usd = 0.35
 
@@ -56,12 +55,11 @@ class SomaBittsAdapter(SubnetAdapter):
 
 
 class SayGMAdapter(SubnetAdapter):
-    """SN28 (SayGM): Phala Intel TDX TEE confidential reasoning & multimodal media forensics."""
+    """SN28 (SayGM): Case review by a hosted model, with up to two photos."""
 
     subnet_id = "SN28"
     subnet_name = "SayGM"
-    role = "Phala TEE Forensics & Multimodal Inspection"
-    requires_tee = True
+    role = "Case & Photo Review"
     estimated_live_usd = 0.012
     web2_baseline_usd = 3.50
 
@@ -161,7 +159,6 @@ class TargonAdapter(SubnetAdapter):
     subnet_id = "SN4"
     subnet_name = "Targon"
     role = "Confidential Compute Availability"
-    requires_tee = True
     estimated_live_usd = 0.008
     web2_baseline_usd = 2.20
 
@@ -189,12 +186,11 @@ class TargonAdapter(SubnetAdapter):
 
 
 class ChutesAdapter(SubnetAdapter):
-    """SN64 (Chutes): Serverless TEE LLM line-item arithmetic, HS code & damage/cost audit."""
+    """SN64 (Chutes): Second case review by a hosted model."""
 
     subnet_id = "SN64"
     subnet_name = "Chutes"
-    role = "TEE Line-Item, HS-Code & Cost Audit"
-    requires_tee = True
+    role = "Line-Item, HS-Code & Cost Review"
     estimated_live_usd = 0.008
     web2_baseline_usd = 1.80
 
@@ -244,7 +240,6 @@ class DesearchAdapter(SubnetAdapter):
     subnet_id = "SN22"
     subnet_name = "Desearch"
     role = "Live Web, Incident & Supplier Corroboration"
-    requires_tee = False
     estimated_live_usd = 0.010
     web2_baseline_usd = 2.00
 
@@ -311,7 +306,6 @@ class DataUniverseAdapter(SubnetAdapter):
     subnet_id = "SN13"
     subnet_name = "Data Universe"
     role = "Live Social & Adverse Media Sweep"
-    requires_tee = False
     estimated_live_usd = 0.009
     web2_baseline_usd = 2.50
 
@@ -388,12 +382,11 @@ class DataUniverseAdapter(SubnetAdapter):
 
 
 class BlockmachineAdapter(SubnetAdapter):
-    """SN19 (Blockmachine): Keyless decentralized Bittensor Finney JSON-RPC state anchor."""
+    """SN19 (Blockmachine): Reads the current Bittensor Finney block header."""
 
     subnet_id = "SN19"
     subnet_name = "Blockmachine"
-    role = "Decentralized Bittensor Block State Anchor"
-    requires_tee = False
+    role = "Bittensor Finney Block Reference"
     estimated_live_usd = 0.001
     web2_baseline_usd = 0.25
 
@@ -429,12 +422,11 @@ class BlockmachineAdapter(SubnetAdapter):
 
 
 class AlphaRidgeAdapter(SubnetAdapter):
-    """SN45 (AlphaRidge): Real-time trade, port congestion & commodity disruption signals."""
+    """SN45 (AlphaRidge): Trade and port disruption signals. Not integrated yet."""
 
     subnet_id = "SN45"
     subnet_name = "AlphaRidge"
     role = "Trade Corridor & Port Disruption Signals"
-    requires_tee = False
     estimated_live_usd = 0.006
     web2_baseline_usd = 1.65
 

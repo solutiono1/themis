@@ -1,5 +1,21 @@
 # Themis — Agent & Orchestrator Handoff
 
+> **Last Updated:** 2026-12-22  
+> **Current Phase:** Security & correctness audit fixes, waiting for review  
+> **Branches:** `fix/01-verify-payments` … `fix/16-correct-public-claims`, stacked on `main` (`fe7b141`)
+
+---
+
+## 0. Audit Fixes Waiting for Review
+- Each branch is based on the one before it. Merge **in order**, and point each PR at `main` before merging it.
+- Nothing is merged or deployed. Live subnets, the live Supabase project, real x402 payments and the Docker build were **not** tested.
+- Deploy steps and new environment variables are in `.env.example` and `PLAN.md` Phase 5. **Copy the live signing keys before deploying `fix/04`.**
+- Demo results are scripted and labelled `SIMULATED`. Without live keys, real audits can no longer end in `APPROVE`.
+
+---
+
+# Earlier Handoff (December 20)
+
 > **Last Updated:** 2026-12-20 19:38 UTC+1  
 > **Current Phase:** Full Product & Editorial UI/UX Redesign Complete → Ready for Visual Preview, PR #9 Merge, Demo Video & HackQuest Submission  
 > **Workspace Path:** `C:\Users\USER\themis`  

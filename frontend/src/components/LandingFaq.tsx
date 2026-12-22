@@ -6,19 +6,19 @@ import { Plus, X } from "lucide-react";
 const FAQ_ITEMS = [
   {
     q: "How does Themis protect sensitive invoices and policyholder PII?",
-    a: "Raw invoices, bills of lading, and claim narratives route strictly to hardware-attested TEE enclaves (SN28 SayGM Phala Intel TDX, SN4 Targon, SN64 Chutes). Non-TEE OSINT subnets (SN13, SN22, SN45) receive stripped entity and port/location queries only.",
+    a: "Claimant names, policy numbers, invoice text and line items are left out of the readable dossier and kept in an encrypted vault. During an audit, case text is sent to SN28 SayGM and SN64 Chutes, and up to two photos to SN28. Themis does not verify that those providers run in secure hardware. Web and social searches only receive company, place, date and event names.",
   },
   {
     q: "How can an external auditor verify a dossier without trusting Themis?",
-    a: "Every dossier is canonicalized (RFC-8785), hashed with SHA-256, and signed with both Ed25519 and NIST FIPS 204 ML-DSA-65. Anyone can upload the exported JSON to /verify and validate all three checks 100% locally in the browser.",
+    a: "Every dossier is canonicalized (RFC-8785), hashed with SHA-256, and signed with both Ed25519 and NIST FIPS 204 ML-DSA-65. Anyone can upload the exported JSON to /verify and check the hash, both signatures and the signer locally in the browser. The site only accepts dossiers signed by a trusted Themis key.",
   },
   {
     q: "How does the cross-claim duplicate fraud graph work?",
-    a: "Every uploaded damage photo or scanned document is fingerprinted with both SHA-256 and a 64-bit perceptual dHash stored in SQLite. Even recompressed photos reused across separate policies trigger an immediate cross-case escalation.",
+    a: "Every uploaded damage photo or scanned document is fingerprinted with both SHA-256 and a 64-bit perceptual dHash stored with your workspace. A recompressed copy of a photo from an earlier case in the same workspace is flagged. Workspaces are never compared with each other.",
   },
   {
     q: "Can AI agents and ERP systems integrate directly?",
-    a: "Yes. Themis ships a native stdio Model Context Protocol server (python -m app.mcp_server) alongside REST endpoints and an HTTP 402 (x402 Base USDC and Bittensor Gamma) metered billing gate.",
+    a: "Yes. Themis ships a native stdio Model Context Protocol server (python -m app.mcp_server) alongside REST endpoints and paid endpoints that use x402 with USDC on Base when the operator turns them on.",
   },
   {
     q: "How do I delete stored case data and media fingerprints?",
@@ -30,19 +30,19 @@ const FAQ_ITEMS = [
   },
   {
     q: "How does Bittensor Finney block anchoring work?",
-    a: "Every audit queries SN19 Blockmachine's keyless Bittensor Finney JSON-RPC for the live block height, parent hash, and state root, binding the sealed dossier to an immutable on-chain time window.",
+    a: "Every audit queries SN19 Blockmachine's keyless Bittensor Finney JSON-RPC for the live block height, parent hash, and state root, and stores them in the sealed dossier. This shows the dossier was not made before that block. Nothing is written on-chain.",
   },
   {
     q: "What happens if an uploaded PDF or photo has been edited with AI?",
-    a: "Themis extracts text and producer metadata from PDFs (flagging online editors), scans images for EXIF anomalies, C2PA Content Credentials (EU AI Act Art. 50), and AI-generator tags, and runs multimodal TEE vision inspection via SN28 SayGM.",
+    a: "Themis extracts text and producer metadata from PDFs (flagging online editors), scans images for EXIF anomalies, C2PA Content Credentials (EU AI Act Art. 50), and AI-generator tags, and sends up to two photos to SN28 SayGM for review when it is configured. Metadata can be removed, so a clean result does not prove a file is genuine.",
   },
   {
     q: "What happens if one Bittensor subnet times out or hits a rate limit?",
-    a: "Every subnet runs inside an isolated async circuit-breaker with explicit timeouts and transient retry backoff. If one upstream degrades, Themis falls back cleanly and labels that subnet transparently as FALLBACK without crashing the audit.",
+    a: "Every subnet runs inside an isolated async circuit-breaker with explicit timeouts and transient retry backoff. If one fails, the audit continues and that check is marked FAILED or NOT RUN, with no score. If no live evidence check ran, the case is held for a person to review.",
   },
   {
-    q: "How does Themis pricing compare to legacy Web2 fraud checks?",
-    a: "Running an 8-subnet decentralized audit costs roughly $0.06 in subnet compute versus $14+ in fragmented Web2 cloud and OSINT APIs, enabling transparent per-audit metering via Base USDC (x402) or Bittensor Gamma credits.",
+    q: "What does an audit cost?",
+    a: "Each dossier shows an estimated subnet cost for the calls that really ran, next to an estimated price for similar commercial checks. Both are estimates from fixed prices, not invoices.",
   },
 ];
 

@@ -15,7 +15,7 @@ from app.pqc.canonical import canonicalize_payload, sha256_hex
 
 
 def minimize_for_osint(context: dict[str, Any]) -> dict[str, Any]:
-    """Strip PII, tax IDs, bank details, and raw invoices before non-TEE OSINT queries."""
+    """Strip PII, tax IDs, bank details, and raw invoices before web and social searches."""
     if context["workflow"] == "shipment_audit":
         return {
             "workflow": "shipment_audit",
@@ -41,7 +41,6 @@ class SubnetAdapter(ABC):
     subnet_id: str
     subnet_name: str
     role: str
-    requires_tee: bool = False
     estimated_live_usd: float = 0.01
     web2_baseline_usd: float = 1.50
 

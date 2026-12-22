@@ -72,3 +72,12 @@
 - [x] **UI/UX Redesign Pass (`PR #9`):** Derived Image 7 design system via `/davinci` (`internal/themis-DESIGN.md`), generated bespoke Themis logo/favicon & burnished-bronze backdrop, built editorial Landing (`/`), Legal & Compliance suite (`/terms`, `/privacy`, `/cookies`, Cookie Consent, form consent, `DELETE /api/v1/cases/{id}`), and redesigned `/workbench`, `/cases`, `/cases/[id]`, and `/verify`.
 - [x] Merge approved PRs #1–#7 into `main` on GitHub.
 - [ ] Approve & merge UI Redesign PR (#9) into `main`, record 3-minute walkthrough demo video & submit on HackQuest under **Build with Bittensor Subnets** before Jan 12, 2027, 11:59 PM UTC+8.
+
+---
+
+## Phase 5: Security & Correctness Audit Fixes *(In Review — Dec 22)*
+- [ ] Review and merge the 16 stacked `fix/01-…` to `fix/16-…` branches **in order**.
+- [ ] Before deploying `fix/04`: copy the live server's `backend/.themis_keys.json` into `THEMIS_KEYS_JSON`.
+- [ ] Set `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` on the backend and `NEXT_PUBLIC_THEMIS_TRUSTED_KEY_IDS` on the frontend.
+- [ ] Decide what to do with rows stored before `fix/05`, which still contain private data.
+- [ ] Retake the README screenshots, and update the pitch deck, `PITCH_AND_GTM.md` and `DEMO_SCRIPT.md`, which still make the old TEE, cost and Gamma claims.
