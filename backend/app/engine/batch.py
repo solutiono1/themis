@@ -4,32 +4,44 @@ from __future__ import annotations
 
 import csv
 import io
+import re
 from typing import Any
+
+from app.engine.rules import (
+    FREE_EMAIL_DOMAINS,
+    SUSPICIOUS_TLDS,
+    controlled_hs_reason,
+    corridor_is_high_risk,
+    embargoed_country,
+    is_misdeclared_battery,
+    names_nuclear_goods,
+    normalize_domain,
+)
 
 MAX_BATCH_ROWS = 100
 
-_CONTROLLED_HS_PREFIXES: dict[str, str] = {
-    "8507.60": "Hazardous lithium-ion battery classification requires UN3480/IMDG verification",
-    "8486": "Semiconductor manufacturing equipment subject to dual-use export controls",
-    "8542": "Integrated circuits / compute accelerators require end-user license screening",
-    "2844": "Radioactive / fissile material HS chapter triggers mandatory customs hold",
-    "8806": "Unmanned aircraft / drone components require export control verification",
-    "9301": "Controlled defense / munitions chapter",
+_KNOWN_COLUMNS = {
+    "case_ref",
+    "container_id",
+    "supplier_name",
+    "supplier",
+    "supplier_domain",
+    "domain",
+    "hs_code",
+    "declared_value_usd",
+    "value_usd",
+    "value",
 }
-
-_SUSPICIOUS_TLDS = (".xyz", ".top", ".tk", ".click", ".buzz", ".gq", ".ml")
-_FREE_EMAIL_DOMAINS = ("gmail.com", "yahoo.com", "hotmail.com", "outlook.com", "proton.me")
-_HIGH_RISK_CORRIDORS = ("red sea", "aden", "suez", "black sea", "odessa", "bandar abbas")
+_USD_AMOUNT = re.compile(r"(?:US)?\$?\s*(\d{1,3}(?:,\d{3})+|\d+)(\.\d+)?")
 
 
-def _parse_float(raw: str | None) -> float:
-    if not raw:
-        return 0.0
-    cleaned = raw.replace("$", "").replace(",", "").strip()
-    try:
-        return max(0.0, float(cleaned))
-    except ValueError:
-        return 0.0
+def _parse_usd(raw: str) -> float | None:
+    """Parse a plain USD amount. Returns None for anything ambiguous or in another currency."""
+    text = re.sub(r"^USD\s*|\s*USD$", "", raw.strip(), flags=re.IGNORECASE)
+    match = _USD_AMOUNT.fullmatch(text)
+    if not match:
+        return None
+    return float(match.group(1).replace(",", "") + (match.group(2) or ""))
 
 
 def screen_manifest_csv(csv_text: str) -> dict[str, Any]:
@@ -41,51 +53,76 @@ def screen_manifest_csv(csv_text: str) -> dict[str, Any]:
     reader = csv.DictReader(io.StringIO(stripped))
     if not reader.fieldnames:
         raise ValueError("CSV manifest is missing a header row.")
+    if not _KNOWN_COLUMNS & {name.strip().lower() for name in reader.fieldnames}:
+        raise ValueError("CSV header has no recognised columns. Use commas to separate columns.")
+
+    raw_rows = list(reader)
+    if len(raw_rows) > MAX_BATCH_ROWS:
+        raise ValueError(
+            f"CSV manifest has {len(raw_rows)} rows; the limit is {MAX_BATCH_ROWS}. "
+            "Split the file so that every container is screened."
+        )
 
     rows_out: list[dict[str, Any]] = []
     total_exposure = 0.0
     flagged_exposure = 0.0
 
-    for idx, raw_row in enumerate(reader, start=1):
-        if idx > MAX_BATCH_ROWS:
-            break
-        norm = {(k or "").strip().lower(): (v or "").strip() for k, v in raw_row.items()}
+    for idx, raw_row in enumerate(raw_rows, start=1):
+        # DictReader files extra cells under None and fills missing cells with None
+        malformed = None in raw_row or None in raw_row.values()
+        norm = {
+            k.strip().lower(): (v or "").strip() for k, v in raw_row.items() if k is not None
+        }
 
         case_ref = norm.get("case_ref") or norm.get("container_id") or f"ROW-{idx:03d}"
         supplier_name = norm.get("supplier_name") or norm.get("supplier") or "Unknown Supplier"
         supplier_domain = norm.get("supplier_domain") or norm.get("domain") or ""
-        origin_country = (norm.get("origin_country") or norm.get("country") or "CN").upper()
+        origin_country = (norm.get("origin_country") or norm.get("country") or "UNKNOWN").upper()
         origin_port = norm.get("origin_port") or "Unknown Origin"
         destination_port = norm.get("destination_port") or "Unknown Destination"
         hs_code = norm.get("hs_code") or ""
         description = norm.get("description") or norm.get("goods") or "Commercial cargo"
-        declared_value = _parse_float(
-            norm.get("declared_value_usd") or norm.get("value_usd") or norm.get("value")
+        raw_value = (
+            norm.get("declared_value_usd") or norm.get("value_usd") or norm.get("value") or ""
         )
+        parsed_value = _parse_usd(raw_value)
+        declared_value = parsed_value or 0.0
 
         risk = 8
         flags: list[str] = []
 
+        # 0. Rows we cannot read reliably always go to a person
+        if malformed:
+            risk += 40
+            flags.append("Row has a different number of columns than the header; values may be shifted")
+        if parsed_value is None:
+            risk += 40
+            flags.append(f"Declared value '{raw_value[:40]}' is missing or not a plain USD amount")
+
         # 1. Controlled / hazardous HS code screening
-        for prefix, reason in _CONTROLLED_HS_PREFIXES.items():
-            if hs_code.startswith(prefix):
-                risk += 38
-                flags.append(f"HS {hs_code}: {reason}")
-                break
+        if reason := controlled_hs_reason(hs_code):
+            risk += 38
+            flags.append(f"HS {hs_code}: {reason}")
+        if is_misdeclared_battery(description, hs_code):
+            risk += 70
+            flags.append(f"HS Code misclassification: Lithium batteries declared under {hs_code}")
+        if names_nuclear_goods(description):
+            risk += 70
+            flags.append("Goods description names nuclear material")
         if not hs_code:
             risk += 18
             flags.append("Missing HS tariff code on commercial manifest row")
 
         # 2. Shell supplier & domain anomaly screening
-        dom_lower = supplier_domain.lower()
+        dom_lower = normalize_domain(supplier_domain)
         name_lower = supplier_name.lower()
         if not dom_lower:
             risk += 20
             flags.append("No verifiable corporate supplier domain provided")
-        elif any(dom_lower.endswith(tld) for tld in _SUSPICIOUS_TLDS):
+        elif dom_lower.endswith(SUSPICIOUS_TLDS):
             risk += 42
             flags.append(f"High-risk throwaway TLD detected on supplier domain ({supplier_domain})")
-        elif dom_lower in _FREE_EMAIL_DOMAINS:
+        elif dom_lower in FREE_EMAIL_DOMAINS:
             risk += 30
             flags.append(f"Consumer webmail domain ({supplier_domain}) on commercial freight filing")
 
@@ -104,8 +141,10 @@ def screen_manifest_csv(csv_text: str) -> dict[str, Any]:
             flags.append("Severe under-valuation anomaly relative to declared industrial electronics")
 
         # 4. Corridor / transshipment risk
-        corridor_text = f"{origin_port} {destination_port} {description}".lower()
-        if any(c in corridor_text for c in _HIGH_RISK_CORRIDORS):
+        if country := embargoed_country(origin_country, origin_port, destination_port):
+            risk += 80
+            flags.append(f"Route involves {country}, which is under comprehensive sanctions")
+        if corridor_is_high_risk(origin_port, destination_port, description):
             risk += 22
             flags.append("Transit corridor intersects active maritime disruption / war-risk zone")
 
