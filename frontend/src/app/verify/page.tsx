@@ -230,7 +230,11 @@ export default function VerifyPage() {
                       result.valid ? "text-[#15803D]" : "text-[#B91C1C]"
                     }`}
                   >
-                    {result.valid ? "PQ-Verified · Authentic Seal" : "Tampered · Invalid Seal"}
+                    {result.valid
+                      ? "PQ-Verified · Authentic Seal"
+                      : result.sha256_match && result.ed25519_valid && result.ml_dsa_65_valid
+                        ? "Unknown Signer · Not Verified"
+                        : "Tampered · Invalid Seal"}
                   </h2>
                 </div>
               </div>
@@ -239,6 +243,7 @@ export default function VerifyPage() {
                 <CheckRow label="Canonical JSON SHA-256" ok={result.sha256_match} />
                 <CheckRow label="Classical Ed25519 Signature" ok={result.ed25519_valid} />
                 <CheckRow label="NIST ML-DSA-65 (FIPS 204)" ok={result.ml_dsa_65_valid} />
+                <CheckRow label="Trusted Themis Signing Key" ok={result.key_trusted} />
               </div>
 
               {result.computed_sha256 && (
@@ -280,7 +285,8 @@ export default function VerifyPage() {
               <div className={serverResult.valid ? "text-[#15803D]" : "text-[#DC2626]"}>
                 valid={String(serverResult.valid)} · sha256={String(serverResult.sha256_match)} ·
                 ed25519={String(serverResult.ed25519_valid)} · ml_dsa_65=
-                {String(serverResult.ml_dsa_65_valid)}
+                {String(serverResult.ml_dsa_65_valid)} · key_trusted=
+                {String(serverResult.key_trusted)}
               </div>
             </div>
           )}

@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
+from app.config import settings
 from app.pqc.canonical import canonicalize_payload, sha256_hex
 
 _BRIDGE_PATH = Path(__file__).resolve().parent / "pqc_bridge.mjs"
@@ -31,6 +32,11 @@ def _b64_encode(data: bytes) -> str:
 
 def _b64_decode(text: str) -> bytes:
     return base64.b64decode(text.encode("ascii"))
+
+
+def compute_key_id(ed25519_pub_b64: str, ml_dsa_65_pub_b64: str) -> str:
+    """Return the SHA-256 fingerprint of a hybrid public key pair."""
+    return sha256_hex(_b64_decode(ed25519_pub_b64) + _b64_decode(ml_dsa_65_pub_b64))
 
 
 def _call_pqc_bridge(payload: dict[str, Any]) -> dict[str, Any]:
@@ -91,6 +97,17 @@ class PQCService:
             "ml_kem_768_public_b64": self._keys["ml_kem_768_public_b64"],
         }
 
+    @property
+    def key_id(self) -> str:
+        """Fingerprint of this server's signing key pair."""
+        return compute_key_id(
+            self._keys["ed25519_public_b64"], self._keys["ml_dsa_65_public_b64"]
+        )
+
+    def _trusted_key_ids(self) -> set[str]:
+        retired = settings.themis_trusted_key_ids.split(",")
+        return {self.key_id, *(k.strip().lower() for k in retired if k.strip())}
+
     def sign_dossier(self, dossier: dict[str, Any]) -> dict[str, Any]:
         """Compute canonical SHA-256 and attach hybrid Ed25519 + ML-DSA-65 signature."""
         canonical_bytes = canonicalize_payload(dossier)
@@ -114,6 +131,7 @@ class PQCService:
         signed["signature"] = {
             "algorithm": "Ed25519+ML-DSA-65",
             "nist_standard": "FIPS-204",
+            "key_id": self.key_id,
             "payload_sha256": digest_hex,
             "ed25519_sig_b64": _b64_encode(ed_sig),
             "ed25519_pub_b64": self._keys["ed25519_public_b64"],
@@ -133,6 +151,7 @@ class PQCService:
                 "sha256_match": False,
                 "ed25519_valid": False,
                 "ml_dsa_65_valid": False,
+                "key_trusted": False,
                 "errors": ["Missing signature block"],
             }
 
@@ -171,8 +190,23 @@ class PQCService:
         except (KeyError, ValueError, subprocess.SubprocessError) as exc:
             errors.append(f"ML-DSA-65 verification error: {exc}")
 
+        # A valid signature only proves that *someone* signed this. Anyone can re-sign an
+        # edited dossier with their own keys, so the signer must also be one we trust.
+        key_id: str | None = None
+        try:
+            key_id = compute_key_id(
+                str(sig_block["ed25519_pub_b64"]), str(sig_block["ml_dsa_65_pub_b64"])
+            )
+        except (KeyError, ValueError):
+            pass
+        key_trusted = key_id in self._trusted_key_ids()
+        if not key_trusted:
+            errors.append("Signed by an unknown key (not a trusted Themis signing key)")
+
         return {
-            "valid": sha256_match and ed_valid and mldsa_valid,
+            "valid": sha256_match and ed_valid and mldsa_valid and key_trusted,
+            "key_trusted": key_trusted,
+            "key_id": key_id,
             "sha256_match": sha256_match,
             "ed25519_valid": ed_valid,
             "ml_dsa_65_valid": mldsa_valid,

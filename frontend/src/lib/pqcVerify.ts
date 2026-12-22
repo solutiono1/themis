@@ -2,6 +2,15 @@ import { ed25519 } from "@noble/curves/ed25519.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
 import type { VerifyResponse } from "./types";
 
+/**
+ * Fingerprints of the signing keys we trust, fixed when the site is built. They must not come from
+ * the dossier itself: anyone can re-sign an edited dossier and embed their own public keys.
+ */
+const TRUSTED_KEY_IDS = (process.env.NEXT_PUBLIC_THEMIS_TRUSTED_KEY_IDS ?? "")
+  .split(",")
+  .map((id) => id.trim().toLowerCase())
+  .filter(Boolean);
+
 function decodeBase64(b64: string): Uint8Array {
   const binary = atob(b64);
   const bytes = new Uint8Array(binary.length);
@@ -51,10 +60,11 @@ async function sha256Hex(bytes: Uint8Array): Promise<string> {
 
 /**
  * Pure client-side verification of a Themis PQ-signed dossier (zero backend dependency).
- * Checks SHA-256 canonical digest, Ed25519 classical signature, and NIST FIPS 204 ML-DSA-65 signature.
+ * Checks SHA-256 canonical digest, both signatures, and that the signer is a trusted Themis key.
  */
 export async function verifyDossierClientSide(
   dossier: Record<string, unknown>,
+  trustedKeyIds: string[] = TRUSTED_KEY_IDS,
 ): Promise<VerifyResponse> {
   const errors: string[] = [];
   const sig = dossier.signature as Record<string, unknown> | undefined;
@@ -65,6 +75,7 @@ export async function verifyDossierClientSide(
       sha256_match: false,
       ed25519_valid: false,
       ml_dsa_65_valid: false,
+      key_trusted: false,
       computed_sha256: null,
       errors: ["Missing signature block in dossier JSON."],
     };
@@ -104,8 +115,30 @@ export async function verifyDossierClientSide(
     errors.push(`ML-DSA-65 decode/verify error: ${err instanceof Error ? err.message : String(err)}`);
   }
 
+  let keyId: string | null = null;
+  try {
+    const edPub = decodeBase64(String(sig.ed25519_pub_b64 ?? ""));
+    const pqPub = decodeBase64(String(sig.ml_dsa_65_pub_b64 ?? ""));
+    const joined = new Uint8Array(edPub.length + pqPub.length);
+    joined.set(edPub);
+    joined.set(pqPub, edPub.length);
+    keyId = await sha256Hex(joined);
+  } catch {
+    // Undecodable keys are already reported above.
+  }
+  const keyTrusted = keyId !== null && trustedKeyIds.includes(keyId);
+  if (!keyTrusted) {
+    errors.push(
+      trustedKeyIds.length === 0
+        ? "This site has no trusted signing keys configured, so the signer cannot be confirmed."
+        : "Signed by an unknown key (not a trusted Themis signing key).",
+    );
+  }
+
   return {
-    valid: sha256Match && edValid && mldsaValid,
+    valid: sha256Match && edValid && mldsaValid && keyTrusted,
+    key_trusted: keyTrusted,
+    key_id: keyId,
     sha256_match: sha256Match,
     ed25519_valid: edValid,
     ml_dsa_65_valid: mldsaValid,

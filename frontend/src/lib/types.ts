@@ -109,6 +109,7 @@ export interface BittensorAnchor {
 export interface DossierSignature {
   algorithm: string;
   nist_standard: string;
+  key_id?: string;
   payload_sha256: string;
   ed25519_sig_b64: string;
   ed25519_pub_b64: string;
@@ -183,6 +184,8 @@ export interface VerifyResponse {
   sha256_match: boolean;
   ed25519_valid: boolean;
   ml_dsa_65_valid: boolean;
+  key_trusted: boolean;
+  key_id?: string | null;
   computed_sha256?: string | null;
   errors: string[];
 }

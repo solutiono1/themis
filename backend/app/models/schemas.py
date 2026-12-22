@@ -125,6 +125,8 @@ class VerifyResponse(BaseModel):
     sha256_match: bool
     ed25519_valid: bool
     ml_dsa_65_valid: bool
+    key_trusted: bool
+    key_id: str | None = None
     computed_sha256: str | None = None
     errors: list[str] = Field(default_factory=list)
 
