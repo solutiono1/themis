@@ -23,9 +23,33 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Themis | Verifiable Trade & Cargo Claim Intelligence",
+  metadataBase: new URL("https://themis-bice.vercel.app"),
+  title: "Themis · Verify every shipment and cargo claim",
   description:
-    "Pre-shipment customs compliance, cargo claim adjudication, and NIST ML-DSA-65 / ML-KEM-768 verifiable dossiers orchestrated across Bittensor subnets.",
+    "Privacy-preserving trade compliance and cargo claim adjudication across Bittensor subnets. Seal dossiers with NIST post-quantum signatures verifiable offline in your browser.",
+  openGraph: {
+    type: "website",
+    url: "https://themis-bice.vercel.app",
+    siteName: "Themis",
+    title: "Themis · Verify every shipment and cargo claim",
+    description:
+      "Privacy-preserving trade compliance and cargo claim adjudication across Bittensor subnets. Seal dossiers with NIST post-quantum signatures verifiable offline in your browser.",
+    images: [
+      {
+        url: "/og-image.png",
+        width: 1200,
+        height: 630,
+        alt: "Themis · Verify every shipment and cargo claim",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "Themis · Verify every shipment and cargo claim",
+    description:
+      "Privacy-preserving trade compliance and cargo claim adjudication across Bittensor subnets, sealed with NIST post-quantum signatures verifiable offline.",
+    images: ["/og-image.png"],
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
