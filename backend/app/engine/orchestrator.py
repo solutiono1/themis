@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from app.engine.demos import SIMULATED_RESULTS
 from app.engine.redaction import build_redactor
 from app.forensics.analyzer import analyze_case_attachments
 from app.models.schemas import (
@@ -95,6 +96,25 @@ def compute_verdict(
     return risk_score, verdict, all_flags
 
 
+def _simulate(result: SubnetResult, demo_id: str) -> SubnetResult:
+    """Swap a subnet that did not run live for its scripted demo result, if it has one."""
+    scripted = SIMULATED_RESULTS.get(demo_id, {}).get(result.subnet_id)
+    if result.mode == "live" or scripted is None:
+        return result
+    findings = {"simulated": True}
+    return result.model_copy(
+        update={
+            "mode": "simulated",
+            "status": "ok",
+            "risk_signal": scripted["risk_signal"],
+            "summary": f"Simulated for this demo: {scripted['summary']}",
+            "flags": [f"[Simulated] {flag}" for flag in scripted.get("flags", [])],
+            "findings": findings,
+            "raw_digest": sha256_hex(canonicalize_payload(findings)),
+        }
+    )
+
+
 class ThemisOrchestrator:
     """Coordinates SN114 pre-compression, 7-subnet parallel fan-out, and PQ sealing."""
 
@@ -120,6 +140,7 @@ class ThemisOrchestrator:
         self,
         payload: ShipmentAuditInput,
         workspace_id: str = "default",
+        demo_id: str | None = None,
     ) -> dict[str, Any]:
         """Execute Workflow 1 (Pre-Shipment & Customs Gate) and persist PQ-sealed dossier."""
         validated_atts = validate_attachments(payload.attachments)
@@ -134,12 +155,14 @@ class ThemisOrchestrator:
             context=ctx,
             encrypt_vault=payload.encrypt_vault,
             workspace_id=workspace_id,
+            demo_id=demo_id,
         )
 
     async def run_claim_audit(
         self,
         payload: ClaimAuditInput,
         workspace_id: str = "default",
+        demo_id: str | None = None,
     ) -> dict[str, Any]:
         """Execute Workflow 2 (Cargo & Damage Claim Gate) and persist PQ-sealed dossier."""
         validated_atts = validate_attachments(payload.attachments)
@@ -154,6 +177,19 @@ class ThemisOrchestrator:
             context=ctx,
             encrypt_vault=payload.encrypt_vault,
             workspace_id=workspace_id,
+            demo_id=demo_id,
+        )
+
+    async def run_demo(
+        self, scenario: dict[str, Any], workspace_id: str = "default"
+    ) -> dict[str, Any]:
+        """Run a built-in scenario. Its dossier is permanently marked as a demo."""
+        if scenario["workflow"] == "shipment_audit":
+            return await self.run_shipment_audit(
+                ShipmentAuditInput(**scenario["payload"]), workspace_id, demo_id=scenario["id"]
+            )
+        return await self.run_claim_audit(
+            ClaimAuditInput(**scenario["payload"]), workspace_id, demo_id=scenario["id"]
         )
 
     async def _execute_pipeline(
@@ -164,6 +200,7 @@ class ThemisOrchestrator:
         context: dict[str, Any],
         encrypt_vault: bool,
         workspace_id: str = "default",
+        demo_id: str | None = None,
     ) -> dict[str, Any]:
         started = time.perf_counter()
 
@@ -212,6 +249,10 @@ class ThemisOrchestrator:
                     )
                 )
 
+        if demo_id:
+            title = f"[DEMO] {title}"
+            results = [_simulate(result, demo_id) for result in results]
+
         risk_score, verdict, flags = compute_verdict(
             workflow,
             results,
@@ -225,6 +266,7 @@ class ThemisOrchestrator:
         savings_usd = round(max(0.0, web2_usd - themis_usd), 2)
         savings_pct = round((savings_usd / web2_usd) * 100, 1) if web2_usd > 0 else 0.0
         live_count = sum(1 for r in results if r.mode == "live")
+        simulated_count = sum(1 for r in results if r.mode == "simulated")
 
         anchor = next((r.findings for r in results if r.subnet_id == "SN19"), {})
         case_id = f"THM-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
@@ -237,7 +279,8 @@ class ThemisOrchestrator:
             savings_pct=savings_pct,
             total_latency_ms=total_latency_ms,
             live_subnets_count=live_count,
-            fallback_subnets_count=len(results) - live_count,
+            fallback_subnets_count=len(results) - live_count - simulated_count,
+            simulated_subnets_count=simulated_count,
         )
 
         vault_envelope: dict[str, str] | None = None
@@ -274,6 +317,7 @@ class ThemisOrchestrator:
             "case_id": case_id,
             "case_ref": redact(context.get("case_ref") or case_id),
             "workflow": workflow,
+            "is_demo": demo_id is not None,
             "title": redact(title),
             "created_at": created_at,
             "exposure_usd": exposure_usd,

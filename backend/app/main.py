@@ -98,13 +98,7 @@ async def run_demo(
     scenario = get_demo_scenario(scenario_id)
     if not scenario:
         raise HTTPException(status_code=404, detail=f"Demo scenario '{scenario_id}' not found")
-    if scenario["workflow"] == "shipment_audit":
-        return await _orchestrator.run_shipment_audit(
-            ShipmentAuditInput(**scenario["payload"]), workspace_id=ws
-        )
-    return await _orchestrator.run_claim_audit(
-        ClaimAuditInput(**scenario["payload"]), workspace_id=ws
-    )
+    return await _orchestrator.run_demo(scenario, workspace_id=ws)
 
 
 @app.post("/api/v1/audit/shipment")

@@ -7,7 +7,7 @@ from pydantic import BaseModel, Field
 
 WorkflowType = Literal["shipment_audit", "claim_audit"]
 VerdictType = Literal["APPROVE", "HOLD_FOR_REVIEW", "ESCALATE_SIU", "REJECT"]
-ExecutionMode = Literal["live", "fallback"]
+ExecutionMode = Literal["live", "fallback", "simulated"]
 SubnetStatus = Literal["ok", "degraded", "skipped"]
 AttachmentRole = Literal[
     "invoice",
@@ -58,7 +58,6 @@ class ShipmentAuditInput(BaseModel):
     attachments: list[AttachmentInput] = Field(default_factory=list)
     enforce_tee: bool = True
     encrypt_vault: bool = True
-    demo_scenario: str | None = None
 
 
 class ClaimAuditInput(BaseModel):
@@ -78,7 +77,6 @@ class ClaimAuditInput(BaseModel):
     attachments: list[AttachmentInput] = Field(default_factory=list)
     enforce_tee: bool = True
     encrypt_vault: bool = True
-    demo_scenario: str | None = None
 
 
 class SubnetResult(BaseModel):
@@ -110,6 +108,7 @@ class CostTelemetry(BaseModel):
     total_latency_ms: int
     live_subnets_count: int
     fallback_subnets_count: int
+    simulated_subnets_count: int = 0
 
 
 class VerifyRequest(BaseModel):

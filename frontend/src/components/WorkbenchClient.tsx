@@ -64,7 +64,6 @@ const DEFAULT_SHIPMENT: ShipmentAuditInput = {
   attachments: [],
   enforce_tee: true,
   encrypt_vault: true,
-  demo_scenario: null,
 };
 
 const DEFAULT_CLAIM: ClaimAuditInput = {
@@ -101,7 +100,6 @@ const DEFAULT_CLAIM: ClaimAuditInput = {
   attachments: [],
   enforce_tee: true,
   encrypt_vault: true,
-  demo_scenario: null,
 };
 
 const PIPELINE_SUBNETS = [
@@ -243,8 +241,8 @@ export function WorkbenchClient() {
     try {
       const res =
         workflow === "shipment_audit"
-          ? await auditShipment({ ...shipment, demo_scenario: null })
-          : await auditClaim({ ...claim, demo_scenario: null });
+          ? await auditShipment(shipment)
+          : await auditClaim(claim);
       setResult(res);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Audit failed.");
@@ -330,7 +328,7 @@ export function WorkbenchClient() {
         {demos.length > 0 && (
           <div className="mt-5 pt-4 border-t border-[#E5E3DD] flex flex-wrap items-center gap-2">
             <span className="font-mono text-[10px] uppercase tracking-wider text-[#8C8980] mr-1">
-              Scenarios:
+              Demo scenarios:
             </span>
             {demos.map((d) => (
               <button
