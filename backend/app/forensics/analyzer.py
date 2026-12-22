@@ -30,6 +30,9 @@ AI_AND_EDITOR_SIGNATURES = (
 # A small file can expand to gigabytes of pixels, so check the size before decoding
 MAX_IMAGE_PIXELS = 50_000_000
 
+# Smallest brightness range (0-255) an image needs before it can be compared by look
+_MIN_CONTRAST = 10
+
 C2PA_MARKERS = (b"c2pa", b"jumb", b"c2ma", b"urn:c2pa")
 
 SUSPICIOUS_PDF_PRODUCERS = (
@@ -45,15 +48,26 @@ _EXIF_TAG_NAMES = {v: k for k, v in ExifTags.TAGS.items()}
 
 
 def compute_dhash(img: Image.Image) -> str:
-    """Compute a 64-bit perceptual difference hash (16 hex chars) resilient to recompression."""
+    """Compute a 64-bit perceptual difference hash (16 hex chars) resilient to recompression.
+
+    Returns "" for blank or nearly blank images. They have no content to compare, so their
+    hashes would match every other blank image.
+    """
     gray = img.convert("L").resize((9, 8), Image.Resampling.LANCZOS)
     pixels = list(gray.get_flattened_data())
+    if max(pixels) - min(pixels) < _MIN_CONTRAST:
+        return ""
     bits = 0
     for row in range(8):
         offset = row * 9
         for col in range(8):
             bits = (bits << 1) | (1 if pixels[offset + col] > pixels[offset + col + 1] else 0)
     return f"{bits:016x}"
+
+
+def is_distinctive_dhash(dhash: str) -> bool:
+    """False for hashes that many unrelated images share, such as blanks and plain gradients."""
+    return bool(dhash) and 4 <= int(dhash, 16).bit_count() <= 60
 
 
 def hamming_distance_hex(h1: str, h2: str) -> int:
