@@ -11,6 +11,18 @@ import httpx
 
 from app.config import settings
 from app.subnets.base import SubnetAdapter, minimize_for_osint
+from app.subnets.osint import (
+    adverse_mentions,
+    core_name,
+    incident_is_corroborated,
+    incident_window,
+    incident_words,
+    place_name,
+)
+
+# A web or social mention is a lead for a person to check, not proof
+_ADVERSE_MENTION_RISK = 0.60
+_NOT_CORROBORATED_RISK = 0.40
 
 
 def _extract_json_object(raw_text: str) -> dict[str, Any]:
@@ -241,10 +253,15 @@ class DesearchAdapter(SubnetAdapter):
 
     async def execute_live(self, context: dict[str, Any]) -> dict[str, Any]:
         query_ctx = minimize_for_osint(context)
-        if query_ctx["workflow"] == "shipment_audit":
-            q = f"{query_ctx['entity_name']} {query_ctx['entity_domain']} {query_ctx['origin_port']} fraud OR scam"
+        is_shipment = query_ctx["workflow"] == "shipment_audit"
+        entity = query_ctx["entity_name"] if is_shipment else query_ctx["vendor_name"]
+        events = [] if is_shipment else incident_words(query_ctx["claimed_cause"])
+        if events:
+            q = f"{place_name(query_ctx['location'])} {query_ctx['date']} {' '.join(events)}"
+        elif entity:
+            q = f'"{core_name(entity)}" {query_ctx.get("entity_domain", "")} reviews complaints'
         else:
-            q = f"{query_ctx['location']} {query_ctx['date']} hail OR flood OR storm OR {query_ctx['vendor_name']}"
+            raise ValueError("Nothing to search for: no known event type and no vendor name")
 
         async with httpx.AsyncClient(timeout=settings.themis_subnet_timeout_seconds) as client:
             resp = await client.get(
@@ -256,32 +273,40 @@ class DesearchAdapter(SubnetAdapter):
             body = resp.json()
 
         items = body.get("data", []) if isinstance(body, dict) else (body if isinstance(body, list) else [])
-        snippets = [str(item.get("snippet") or item.get("title") or "") for item in items[:5] if isinstance(item, dict)]
-        joined = " ".join(snippets).lower()
+        items = [item for item in items if isinstance(item, dict)][:10]
+        texts = [f"{item.get('title') or ''} {item.get('snippet') or ''}".strip() for item in items]
+        links = [str(item.get("link") or item.get("url") or "") for item in items]
         flags: list[str] = []
-        risk = 0.12
-        if "scam" in joined or "fraud" in joined or "sanction" in joined:
-            flags.append("Desearch SN22 found adverse fraud/scam references in live web results")
-            risk = 0.82
-        elif query_ctx["workflow"] == "claim_audit" and not any(
-            word in joined for word in ("hail", "flood", "storm", "closure")
+        risk = 0.10
+        adverse = adverse_mentions(entity, texts)
+        if adverse:
+            flags.append(f"Possible adverse web mention of '{core_name(entity)}'; check the source")
+            risk = _ADVERSE_MENTION_RISK
+        elif events and not incident_is_corroborated(
+            query_ctx["claimed_cause"], query_ctx["location"], texts
         ):
             flags.append(
-                f"Desearch SN22 live web results did not corroborate severe hail/flood at {query_ctx['location']}"
+                f"No web result confirmed {' or '.join(events)} at {query_ctx['location']}; "
+                "check official weather or incident records"
             )
-            risk = 0.72
+            risk = _NOT_CORROBORATED_RISK
 
         return {
             "confidence": 0.90,
             "risk_signal": risk,
             "summary": f"Queried live Desearch SN22 web index ({len(items)} result(s) retrieved).",
             "flags": flags,
-            "findings": {"minimized_query": query_ctx, "query_string": q, "sample_snippets": snippets[:3]},
+            "findings": {
+                "minimized_query": query_ctx,
+                "query_string": q,
+                "sample_snippets": [text[:300] for text in (adverse or texts)[:3]],
+                "sources": [link for link in links if link.startswith("https://")][:5],
+            },
         }
 
 
 class DataUniverseAdapter(SubnetAdapter):
-    """SN13 (Macrocosmos Data Universe): Live HTTP/2 X & Reddit adverse-media sweep."""
+    """SN13 (Macrocosmos Data Universe): Live HTTP/2 adverse-media sweep of X."""
 
     subnet_id = "SN13"
     subnet_name = "Data Universe"
@@ -295,21 +320,22 @@ class DataUniverseAdapter(SubnetAdapter):
 
     async def execute_live(self, context: dict[str, Any]) -> dict[str, Any]:
         query_ctx = minimize_for_osint(context)
+        entity = ""
         if query_ctx["workflow"] == "shipment_audit":
-            keywords = [
-                k
-                for k in [query_ctx["entity_name"], query_ctx["origin_port"], query_ctx["destination_port"]]
-                if k
-            ]
+            entity = query_ctx["entity_name"]
+            keywords = [core_name(entity)]
+            end = datetime.now(timezone.utc).date()
+            start = end - timedelta(days=30)
         else:
-            keywords = [
-                k
-                for k in [query_ctx["location"], query_ctx.get("vendor_name", ""), "hailstorm", "port"]
-                if k
-            ]
-
-        end_dt = datetime.now(timezone.utc)
-        start_dt = end_dt - timedelta(days=30)
+            events = incident_words(query_ctx["claimed_cause"])
+            start, end = incident_window(query_ctx["date"])
+            if events:
+                keywords = [place_name(query_ctx["location"]), events[0]]
+            elif query_ctx["vendor_name"]:
+                entity = query_ctx["vendor_name"]
+                keywords = [core_name(entity)]
+            else:
+                raise ValueError("Nothing to search for: no known event type and no vendor name")
 
         async with httpx.AsyncClient(
             timeout=settings.themis_subnet_timeout_seconds,
@@ -323,25 +349,24 @@ class DataUniverseAdapter(SubnetAdapter):
                 },
                 json={
                     "source": "X",
-                    "keywords": keywords[:3],
-                    "start_date": start_dt.strftime("%Y-%m-%d"),
-                    "end_date": end_dt.strftime("%Y-%m-%d"),
-                    "limit": 3,
-                    "keyword_mode": "any",
+                    "keywords": keywords,
+                    "start_date": start.isoformat(),
+                    "end_date": end.isoformat(),
+                    "limit": 10,
+                    "keyword_mode": "all",
                 },
             )
             resp.raise_for_status()
             body = resp.json()
 
         posts = body.get("data", []) if isinstance(body, dict) else []
-        texts = [str(p.get("text", ""))[:220] for p in posts if isinstance(p, dict)]
-        joined = " ".join(texts).lower()
+        texts = [str(p.get("text", "")) for p in posts if isinstance(p, dict)]
 
         flags: list[str] = []
-        risk = 0.08
-        if any(term in joined for term in ("scam", "fraud", "counterfeit", "sanction", "fake")):
-            flags.append("SN13 Data Universe live social sweep detected fraud/counterfeit chatter")
-            risk = 0.78
+        risk = 0.10
+        if adverse_mentions(entity, texts):
+            flags.append(f"Possible adverse post on X about '{core_name(entity)}'; check the source")
+            risk = _ADVERSE_MENTION_RISK
 
         return {
             "confidence": 0.88,
@@ -350,7 +375,8 @@ class DataUniverseAdapter(SubnetAdapter):
             "flags": flags,
             "findings": {
                 "minimized_query": query_ctx,
-                "keywords_used": keywords[:3],
+                "keywords_used": keywords,
+                "search_window": [start.isoformat(), end.isoformat()],
                 "posts_count": len(posts),
                 "sample_posts": [
                     {"datetime": p.get("datetime"), "text": str(p.get("text", ""))[:180]}
