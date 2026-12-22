@@ -294,6 +294,7 @@ class DesearchAdapter(SubnetAdapter):
             "findings": {
                 "minimized_query": query_ctx,
                 "query_string": q,
+                "results_count": len(items),
                 "sample_snippets": [text[:300] for text in (adverse or texts)[:3]],
                 "sources": [link for link in links if link.startswith("https://")][:5],
             },
@@ -371,7 +372,7 @@ class DataUniverseAdapter(SubnetAdapter):
                 "minimized_query": query_ctx,
                 "keywords_used": keywords,
                 "search_window": [start.isoformat(), end.isoformat()],
-                "posts_count": len(posts),
+                "results_count": len(posts),
                 "sample_posts": [
                     {"datetime": p.get("datetime"), "text": str(p.get("text", ""))[:180]}
                     for p in posts[:3]

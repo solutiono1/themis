@@ -38,7 +38,7 @@ const FAQ_ITEMS = [
   },
   {
     q: "What happens if one Bittensor subnet times out or hits a rate limit?",
-    a: "Every subnet runs inside an isolated async circuit-breaker with explicit timeouts and transient retry backoff. If one fails, the audit continues and that check is marked FAILED or NOT RUN, with no score. If no live evidence check ran, the case is held for a person to review.",
+    a: "Every subnet runs inside an isolated async circuit-breaker with explicit timeouts and transient retry backoff. If one fails, the audit continues and that check is marked FAILED or NOT RUN, with no score. A low-risk case is approved only if it includes paperwork, a document review ran and an outside search found something. Otherwise it is held for a person to review.",
   },
   {
     q: "What does an audit cost?",
