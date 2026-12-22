@@ -12,6 +12,10 @@ class Settings(BaseSettings):
     themis_env: str = "development"
     themis_subnet_timeout_seconds: float = 25.0
     database_url: str = ""
+    # Extra CA file for a Postgres host whose certificate is not publicly trusted
+    database_ssl_root_cert: str = ""
+    # Skips the server certificate check. Only for emergencies.
+    database_ssl_insecure: bool = False
     cors_origins: str = (
         "http://localhost:3000,http://127.0.0.1:3000,"
         "http://localhost:3001,http://127.0.0.1:3001"
