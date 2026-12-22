@@ -10,7 +10,7 @@
 - Each branch is based on the one before it. Merge **in order**, and point each PR at `main` before merging it.
 - Nothing is merged or deployed. Live subnets, the live Supabase project, real x402 payments and the Docker build were **not** tested.
 - Deploy steps and new environment variables are in `.env.example` and `PLAN.md` Phase 5. **Copy the live signing keys before deploying `fix/04`.**
-- Demo results are scripted and labelled `SIMULATED`. Without live keys, real audits can no longer end in `APPROVE`.
+- Demo results are scripted and labelled `SIMULATED`. A real audit ends in `APPROVE` only with paperwork, a document review (SN28 or SN64) and a search that found something (SN22 or SN13).
 
 ---
 

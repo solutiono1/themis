@@ -54,8 +54,36 @@ _SUBNET_WEIGHTS: dict[str, float] = {
 }
 
 
-# Subnets that look at the case itself. An approval needs at least one of them.
-_EVIDENCE_SUBNETS = {"SN28", "SN64", "SN22", "SN13"}
+# An approval needs one of each: a review of the paperwork and something found by an outside search
+_REVIEW_SUBNETS = {"SN28", "SN64"}
+_SEARCH_SUBNETS = {"SN22", "SN13"}
+
+
+def _missing_for_approval(results: list[SubnetResult], has_documents: bool) -> list[str]:
+    """List what is still needed before a low-risk case may be approved automatically."""
+    done = [r for r in results if r.mode != "fallback"]
+    missing = []
+    if not has_documents:
+        missing.append("an invoice, line items or an uploaded file")
+    if not any(r.subnet_id in _REVIEW_SUBNETS for r in done):
+        missing.append("a completed document review (SN28 or SN64)")
+    # A search that found nothing says nothing about the case
+    if not any(
+        r.subnet_id in _SEARCH_SUBNETS
+        and (r.mode == "simulated" or r.findings.get("results_count", 0) > 0)
+        for r in done
+    ):
+        missing.append("a web or social search with results (SN22 or SN13)")
+    return missing
+
+
+def _has_documents(context: dict[str, Any]) -> bool:
+    """True if the caller supplied paperwork, not only form fields."""
+    return bool(
+        any(str(context.get(k) or "").strip() for k in ("invoice_text", "repair_invoice_text"))
+        or context.get("line_items")
+        or any(a.get("content_b64") or a.get("text_content") for a in context["attachments"])
+    )
 
 
 def compute_verdict(
@@ -64,6 +92,7 @@ def compute_verdict(
     local_risk: float = 0.0,
     forensics_risk: float = 0.0,
     local_flags: list[str] | None = None,
+    has_documents: bool = True,
 ) -> tuple[int, VerdictType, list[str]]:
     """Combine subnet, local and file findings into a 0-100 score and verdict.
 
@@ -108,9 +137,9 @@ def compute_verdict(
         else:
             verdict = "APPROVE"
 
-    if verdict == "APPROVE" and not any(r.subnet_id in _EVIDENCE_SUBNETS for r in scored):
+    if verdict == "APPROVE" and (missing := _missing_for_approval(results, has_documents)):
         verdict = "HOLD_FOR_REVIEW"
-        flags.append("No live document or web check was available, so this cannot be auto-approved")
+        flags.append(f"Cannot be auto-approved. Still needed: {'; '.join(missing)}")
 
     return risk_score, verdict, flags
 
@@ -278,6 +307,7 @@ class ThemisOrchestrator:
             local_risk=float(local["risk_signal"]),
             forensics_risk=float(forensics["risk_signal"]),
             local_flags=[*local["flags"], *forensics["flags"]],
+            has_documents=_has_documents(context),
         )
         total_latency_ms = max(1, int((time.perf_counter() - started) * 1000))
 
