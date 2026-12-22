@@ -25,8 +25,8 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "themis_audit_shipment",
         "description": (
-            "Run a Pre-Shipment & Customs Gate audit across 8 Bittensor subnets "
-            "(TEE forensics, confidential compute, live social/web corroboration, Finney block anchor) "
+            "Run a Pre-Shipment & Customs Gate audit across Bittensor subnets "
+            "(case and photo review, web and social search, Finney block reference) "
             "and return a NIST ML-DSA-65 + Ed25519 PQ-signed dossier."
         ),
         "inputSchema": {
@@ -57,7 +57,7 @@ TOOLS: list[dict[str, Any]] = [
     {
         "name": "themis_audit_claim",
         "description": (
-            "Run a Post-Delivery Cargo & Damage Claim audit across 8 Bittensor subnets "
+            "Run a Post-Delivery Cargo & Damage Claim audit across Bittensor subnets "
             "with EXIF/C2PA/perceptual-hash duplicate fraud checks and return a PQ-signed dossier."
         ),
         "inputSchema": {

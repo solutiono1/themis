@@ -1,6 +1,6 @@
 # Themis — System Architecture
 
-> **Last Updated:** 2026-12-14  
+> **Last Updated:** 2026-12-22  
 > **Stack:** Next.js (TypeScript, App Router, Tailwind CSS) + Python 3.12 (FastAPI, Pydantic v2, httpx) + Bittensor Subnets (7) + NIST Post-Quantum Cryptography
 
 ---
@@ -19,14 +19,14 @@
 +-------------------------------------------------------------------+
 |                   backend/ (Python 3.12 + FastAPI)                |
 |  1. Ingestion & Policy Router (determines mode, PII/TEE flags)    |
-|  2. Context Compactor (SN114 SOMA/Bitts adapter)                  |
+|  2. Context Compactor (SN114, not integrated yet)                 |
 |  3. Parallel Subnet Fan-Out Orchestrator (asyncio + timeouts)     |
-|     ├── SN34 BitMind  (media/doc deepfake & tamper forensics)     |
-|     ├── SN4  Targon   (confidential TEE compute / inference)      |
-|     ├── SN64 Chutes   (VLM extraction, HS code & math audit)      |
+|     ├── SN28 SayGM    (case and photo review by a hosted model)   |
+|     ├── SN4  Targon   (availability check only, no case data)     |
+|     ├── SN64 Chutes   (second case review by a hosted model)      |
 |     ├── SN22 Desearch (live web, X & company corroboration)       |
 |     ├── SN13 Data Universe (Macrocosmos Gravity social sweep)     |
-|     └── SN45 AlphaRidge (trade/port/commodity disruption feed)    |
+|     └── SN45 AlphaRidge (not integrated, always "not run")        |
 |  4. Adjudication & Risk Scoring Engine (deterministic + LLM fuse)  |
 |  5. Post-Quantum Crypto Engine                                    |
 |     ├── Payload vault encryption: ML-KEM-768 + AES-256-GCM        |
@@ -69,7 +69,7 @@ themis/
 Every adapter implements a uniform async interface returning a `SubnetResult`:
 - `subnet_id`: e.g. `SN34`
 - `subnet_name`: e.g. `BitMind`
-- `mode`: `"live"` | `"fallback"` (never falsified; surfaced directly in UI and dossier)
+- `mode`: `"live"` | `"fallback"` (the check did not run: no score, no cost, cannot support an approval) | `"simulated"` (scripted demo result)
 - `latency_ms`: integer execution duration
 - `confidence`: float `[0.0, 1.0]`
 - `findings`: structured dict (scores, citations, extracted fields, red flags)
@@ -83,7 +83,7 @@ Every adapter implements a uniform async interface returning a `SubnetResult`:
 4. **SN19 — Blockmachine:** Keyless `POST https://rpc.blockmachine.io` (`chain_getHeader`), anchoring every dossier to live Bittensor Finney block height & state root. **Live verified (`HTTP 200`).**
 5. **SN22 — Desearch:** `GET https://api.desearch.ai/web?query=...`, `Authorization: <key>`. Auth verified (`402` until credits claimed).
 6. **SN64 — Chutes:** `POST https://llm.chutes.ai/v1/chat/completions` (`deepseek-ai/DeepSeek-V4.1-Flash-1214-TEE`). Auth verified (`402` until topped up).
-7. **SN114 — SOMA / Bitts & SN45 — AlphaRidge:** Deterministic packet compression & trade corridor signal fallback.
+7. **SN114 — SOMA / Bitts & SN45 — AlphaRidge:** No live integration. Always recorded as not run.
 
 ---
 
@@ -100,4 +100,18 @@ Every adapter implements a uniform async interface returning a `SubnetResult`:
 - `POST /api/v1/audit/shipment` — Workflow 1: Pre-Shipment & Customs Gate (`ShipmentAuditInput`).
 - `POST /api/v1/audit/claim` — Workflow 2: Cargo & Damage Claim Gate (`ClaimAuditInput`).
 - `GET /api/v1/cases` & `GET /api/v1/cases/{case_id}` — SQLite case listing & dossier/vault retrieval.
+- `DELETE /api/v1/cases/{case_id}` — Deletes a dossier and its media fingerprints.
+- `POST /api/v1/audit/batch-csv` — Screens up to 100 manifest rows; larger files are refused.
+- `GET /api/v1/metered/pricing`, `POST /api/v1/metered/audit/{shipment|claim}` — x402 payments, off by default.
+- `GET /api/v1/pqc/public-keys` — Public keys and `key_id`.
 - `POST /api/v1/verify` — Verifies canonical SHA-256 + hybrid `Ed25519 + ML-DSA-65` dossier signature.
+
+---
+
+## 6. Local Modules Added in the December 22 Audit
+- `app/auth.py` — workspace resolution (Supabase token or random guest ID).
+- `app/limits.py` — body size and rate limits.
+- `app/engine/rules.py` — local risk rules shared by full audits and batch CSV.
+- `app/engine/redaction.py` — keeps private values out of the plaintext dossier.
+- `app/subnets/osint.py` — decides whether web and social text is about the case.
+- `app/pqc/canonical.py` and `frontend/src/lib/canonicalJson.ts` — must produce identical bytes; `tests/test_canonical_json.py` checks both.

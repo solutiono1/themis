@@ -237,7 +237,7 @@ class ThemisOrchestrator:
             existing = str(context.get(target_field) or "")
             context[target_field] = (existing + "\n\n" + forensics["extracted_pdf_text"]).strip()
 
-        # Step 1: SN114 Context Compression before downstream LLM/TEE fan-out
+        # Step 1: SN114 Context Compression before the parallel subnet calls
         comp_result = await self.compressor.run(context)
 
         # Step 2: Parallel fan-out across 7 subnets with exception isolation

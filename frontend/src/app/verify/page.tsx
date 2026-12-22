@@ -129,7 +129,7 @@ export default function VerifyPage() {
           Verifies canonical <span className="font-mono text-[#141413]">SHA-256</span>,{" "}
           <span className="font-mono text-[#141413]">Ed25519</span>, and{" "}
           <span className="font-mono text-[#141413]">NIST ML-DSA-65</span> directly inside your
-          browser with zero backend trust.
+          browser without calling the backend.
         </p>
       </div>
 

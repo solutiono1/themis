@@ -22,8 +22,6 @@ const SUBNET_LOGOS = [
   { name: "Blockmachine", logo: "/logos/blockmachine.png" },
   { name: "Desearch", logo: "/logos/desearch.png" },
   { name: "Chutes", logo: "/logos/chutes.png" },
-  { name: "Bitts", logo: "/logos/bitts.png" },
-  { name: "AlphaRidge", logo: "/logos/alpharidge.png" },
 ];
 
 const CAPABILITIES = [
@@ -36,7 +34,7 @@ const CAPABILITIES = [
   {
     eyebrow: "CLAIM GATE",
     title: "Cargo & Damage Adjudication",
-    body: "Verify repair quotes, storm timelines, and damage photos against live web and social signals.",
+    body: "Verify repair quotes, storm reports, and damage photos against live web and social signals.",
     icon: ShieldCheck,
   },
   {
@@ -59,19 +57,19 @@ const CAPABILITIES = [
   },
   {
     eyebrow: "AGENTIC RAILS",
-    title: "Native MCP & x402 / Gamma",
-    body: "Invoke audits from Claude or ERP agents via stdio MCP or HTTP 402 USDC and Gamma billing.",
+    title: "Native MCP & x402",
+    body: "Invoke audits from Claude or ERP agents via stdio MCP, or pay per audit in USDC over HTTP 402.",
     icon: Terminal,
   },
 ];
 
 const SPECS = [
-  { label: "Bittensor Subnets", value: "8", sub: "Parallel async orchestration", icon: Cpu },
+  { label: "Bittensor Subnets", value: "6", sub: "Live integrations, called in parallel", icon: Cpu },
   { label: "Hybrid Signature", value: "FIPS 204", sub: "Ed25519 + NIST ML-DSA-65", icon: ShieldCheck },
   { label: "Vault Encryption", value: "FIPS 203", sub: "ML-KEM-768 + AES-256-GCM", icon: Lock },
   { label: "Duplicate Detection", value: "64-bit", sub: "Perceptual dHash + SHA-256", icon: Fingerprint },
-  { label: "Chain Anchoring", value: "SN19", sub: "Keyless Finney block header", icon: Blocks },
-  { label: "Metered Settlement", value: "HTTP 402", sub: "Base USDC (x402) + Gamma", icon: Coins },
+  { label: "Block Reference", value: "SN19", sub: "Current Finney block header", icon: Blocks },
+  { label: "Metered Settlement", value: "HTTP 402", sub: "Base USDC (x402)", icon: Coins },
 ];
 
 export default function LandingPage() {
@@ -85,8 +83,8 @@ export default function LandingPage() {
           </h1>
 
           <p className="text-sm sm:text-base text-[#66645E] max-w-xl mx-auto mt-4 sm:mt-5 leading-relaxed">
-            One privacy-preserving adjudication engine across eight Bittensor subnets, sealed with
-            post-quantum signatures verifiable offline.
+            Local file checks and live Bittensor subnets in one audit, sealed with post-quantum
+            signatures your browser can verify.
           </p>
 
           <div className="mt-7 sm:mt-8 flex flex-col sm:flex-row w-full sm:w-auto items-center justify-center gap-3">
@@ -152,11 +150,11 @@ export default function LandingPage() {
       <section className="max-w-[1200px] mx-auto px-4 sm:px-6 lg:px-8 py-14 sm:py-20">
         <div className="max-w-xl mb-10">
           <h2 className="font-editorial text-3xl sm:text-5xl leading-[1.06] text-[#141413]">
-            Eight subnets. One sealed verdict.
+            Many checks. One sealed verdict.
           </h2>
           <p className="text-sm sm:text-[15px] text-[#66645E] mt-3 leading-relaxed">
-            Route PII strictly through hardware TEEs while OSINT subnets corroborate real-world
-            weather, ports, and suppliers in parallel.
+            Local rules check the paperwork while live subnets look for public evidence. Checks that
+            did not run are shown as not run.
           </p>
           <div className="mt-5">
             <Link href="/workbench" className="btn-primary group">
@@ -180,7 +178,7 @@ export default function LandingPage() {
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E5E3DD] pb-3.5">
                 <div>
                   <span className="font-mono text-[10px] uppercase tracking-wider text-[#8C8980]">
-                    CLM-2026-4410 · CARGO CLAIM GATE
+                    CLM-2026-4410 · DEMO SCENARIO
                   </span>
                   <h3 className="text-sm font-semibold text-[#141413] mt-0.5">
                     Port of Long Beach | $64,800 Claim
@@ -195,19 +193,19 @@ export default function LandingPage() {
                 {[
                   {
                     sn: "SN28 SayGM",
-                    note: "Phala Intel TDX TEE flagged tampered invoice and edited damage photo",
+                    note: "Reviews the claim and up to two damage photos",
                   },
                   {
-                    sn: "SN4 Targon",
-                    note: "Confidential enclave verified (Austin, Dallas); PII stripped",
+                    sn: "SN22 Desearch",
+                    note: "Searches the web for the reported event at that place and date",
                   },
                   {
                     sn: "SN13 Data Universe",
-                    note: "Live HTTP/2 X stream shows normal port traffic with zero hail reports",
+                    note: "Searches X posts from the days around the incident",
                   },
                   {
                     sn: "SN19 Blockmachine",
-                    note: "Anchored dossier window to live Bittensor Finney block header",
+                    note: "Records the current Bittensor Finney block in the dossier",
                   },
                 ].map((row) => (
                   <div
@@ -230,7 +228,6 @@ export default function LandingPage() {
                   <ShieldCheck className="h-3.5 w-3.5" />
                   Ed25519 + ML-DSA-65 Sealed
                 </span>
-                <span>$0.058 vs $14.25 Web2</span>
               </div>
             </div>
 
@@ -257,7 +254,7 @@ export default function LandingPage() {
                 <div className="pl-3">{`"algorithm": "Ed25519+ML-DSA-65",`}</div>
                 <div className="pl-3">{`"vault_kem": "ML-KEM-768",`}</div>
                 <div className="pl-3">{`"dhash_duplicate_matches": 0,`}</div>
-                <div className="pl-3">{`"metered_rails": ["x402-base-usdc", "bittensor-gamma"],`}</div>
+                <div className="pl-3">{`"key_trusted": true,`}</div>
                 <div className="pl-3 text-[#4ADE80]">{`"offline_browser_verify": true`}</div>
                 <div>{`}`}</div>
               </div>

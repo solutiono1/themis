@@ -61,7 +61,7 @@ export default function CasesPage() {
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
         <div>
           <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
-            Tamper-Evident Archive · SQLite + ML-KEM Vault
+            Tamper-Evident Archive · ML-KEM Vault
           </p>
           <h1 className="font-editorial text-4xl text-[#141413] mt-1">PQ-Sealed Case Ledger</h1>
         </div>

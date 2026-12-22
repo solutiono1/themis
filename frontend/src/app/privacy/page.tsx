@@ -5,19 +5,28 @@ export default function PrivacyPage() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
       <div className="space-y-2 border-b border-[#E5E3DD] pb-6">
         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
-          Privacy &amp; Data Controls · Last Updated December 20, 2026
+          Privacy &amp; Data Controls · Last Updated December 22, 2026
         </p>
         <h1 className="font-editorial text-4xl sm:text-5xl text-[#141413]">Privacy Policy</h1>
       </div>
 
       <div className="space-y-6 text-sm text-[#3D3B37] leading-relaxed">
         <section className="space-y-2">
-          <h2 className="font-semibold text-[#141413]">1. Privacy-Minimized Subnet Routing</h2>
+          <h2 className="font-semibold text-[#141413]">1. Where Case Data Goes</h2>
           <p>
-            Sensitive commercial invoices, bills of lading, and claim narratives are routed to
-            hardware-attested TEE environments (SN28 SayGM, SN4 Targon, SN64 Chutes) when live keys
-            are enabled. Non-TEE OSINT subnets (SN13 Data Universe, SN22 Desearch, SN45 AlphaRidge)
-            receive stripped entity names, ports, and incident dates only.
+            When their keys are enabled, SN28 SayGM and SN64 Chutes receive the case text you
+            submit, including names, policy numbers, invoice text and claim narratives. SN28 also
+            receives up to two photos. These providers advertise secure hardware, but Themis does
+            not verify it. SN13 Data Universe and SN22 Desearch receive company names, places,
+            dates and event types only. SN4 Targon and SN19 Blockmachine receive no case data.
+          </p>
+          <p>
+            Cases are stored in a Postgres database hosted by Supabase. The readable dossier leaves
+            out claimant names, policy numbers, invoice text, narratives and line items. If you keep
+            the vault option on, those fields are stored encrypted with a key held by the Themis
+            server; if you turn it off, they are not stored. Supplier and vendor names, places,
+            amounts and file names stay readable. Cases created before December 22, 2026 may still
+            contain private fields in readable form until they are deleted.
           </p>
         </section>
 
@@ -25,9 +34,10 @@ export default function PrivacyPage() {
           <h2 className="font-semibold text-[#141413]">2. Third-Party SDK Audit</h2>
           <p>
             Themis contains <strong>zero</strong> third-party advertising trackers, behavioral
-            analytics SDKs, or session-replay scripts. Frontend dependencies are limited strictly to
-            Next.js, React, Tailwind CSS, Lucide icons, and audited Noble cryptography packages
-            (`@noble/post-quantum`, `@noble/curves`).
+            analytics SDKs, or session-replay scripts. The frontend uses Next.js,
+            React, Tailwind CSS, Lucide icons, jsPDF, the Noble cryptography packages
+            (`@noble/post-quantum`, `@noble/curves`) and the Supabase client. If you sign in,
+            Supabase processes your email address and session.
           </p>
         </section>
 

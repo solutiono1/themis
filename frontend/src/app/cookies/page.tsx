@@ -5,7 +5,7 @@ export default function CookiesPage() {
     <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-16 space-y-8">
       <div className="space-y-2 border-b border-[#E5E3DD] pb-6">
         <p className="font-mono text-[10px] uppercase tracking-[0.12em] text-[#8C8980]">
-          Browser Storage · Last Updated December 20, 2026
+          Browser Storage · Last Updated December 22, 2026
         </p>
         <h1 className="font-editorial text-4xl sm:text-5xl text-[#141413]">Cookie Policy</h1>
       </div>
@@ -26,6 +26,20 @@ export default function CookiesPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E5E3DD]">
+              <tr>
+                <td className="py-3 px-4 font-mono text-[#141413]">themis_workspace_id</td>
+                <td className="py-3 px-4 font-mono text-[#66645E]">localStorage</td>
+                <td className="py-3 px-4 text-[#66645E]">
+                  Your random guest workspace ID. Anyone with it can open your guest cases.
+                </td>
+              </tr>
+              <tr>
+                <td className="py-3 px-4 font-mono text-[#141413]">sb-*-auth-token</td>
+                <td className="py-3 px-4 font-mono text-[#66645E]">localStorage</td>
+                <td className="py-3 px-4 text-[#66645E]">
+                  Keeps you signed in. Set by Supabase only if you sign in.
+                </td>
+              </tr>
               <tr>
                 <td className="py-3 px-4 font-mono text-[#141413]">themis_cookie_consent_v1</td>
                 <td className="py-3 px-4 font-mono text-[#66645E]">localStorage</td>
