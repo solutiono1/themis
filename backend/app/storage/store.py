@@ -13,7 +13,7 @@ from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
 from app.config import settings
-from app.forensics.analyzer import hamming_distance_hex
+from app.forensics.analyzer import hamming_distance_hex, is_distinctive_dhash
 from app.models.schemas import AttachmentInput
 
 ALLOWED_MIME_TYPES = {
@@ -543,7 +543,7 @@ class CaseStore:
                     }
                 )
                 seen_cases.add(prior_case)
-            elif dhash and row["dhash"]:
+            elif is_distinctive_dhash(dhash) and is_distinctive_dhash(row["dhash"]):
                 dist = hamming_distance_hex(dhash, row["dhash"])
                 if dist <= max_hamming:
                     matches.append(

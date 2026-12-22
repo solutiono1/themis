@@ -6,6 +6,7 @@ import base64
 import io
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
 from PIL import Image, PngImagePlugin
 from pypdf import PdfWriter
@@ -166,3 +167,45 @@ def test_cross_case_perceptual_duplicate_photo_fraud(tmp_path: Path, monkeypatch
     assert del_resp.status_code == 200
     assert del_resp.json() == {"deleted": True, "case_id": d1["case_id"]}
     assert client.get(f"/api/v1/cases/{d1['case_id']}").status_code == 404
+
+
+def _encoded(img: Image.Image, fmt: str = "PNG", **options) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format=fmt, **options)
+    return buf.getvalue()
+
+
+def _matches(store: CaseStore, first: bytes, second: bytes) -> list[dict]:
+    reports = [inspect_image_bytes(raw, "p.png") for raw in (first, second)]
+    record = {"filename": "p.png", "sha256": reports[0]["sha256"], "dhash": reports[0]["dhash"]}
+    store.record_media_hashes("THM-1", [record], "2026-12-01", "ws")
+    return store.find_duplicate_media(
+        sha256=reports[1]["sha256"], dhash=reports[1]["dhash"], workspace_id="ws"
+    )
+
+
+@pytest.mark.parametrize("second", ["black", "white", "gray"])
+def test_blank_images_do_not_match_each_other(tmp_path: Path, second) -> None:
+    store = CaseStore(db_path=tmp_path / "t.db")
+    first = _encoded(Image.new("RGB", (400, 300), "white"))
+    other = _encoded(Image.new("RGB", (300, 300), second), "JPEG")
+    assert _matches(store, first, other) == []
+
+
+def test_plain_gradients_do_not_match_each_other(tmp_path: Path) -> None:
+    store = CaseStore(db_path=tmp_path / "t.db")
+    ramp = Image.linear_gradient("L").rotate(90)
+    assert _matches(store, _encoded(ramp), _encoded(ramp.point(lambda v: v // 2))) == []
+
+
+def test_blank_hashes_stored_before_this_fix_are_ignored(tmp_path: Path) -> None:
+    store = CaseStore(db_path=tmp_path / "t.db")
+    old = {"filename": "scan.png", "sha256": "a" * 64, "dhash": "0" * 16}
+    store.record_media_hashes("THM-OLD", [old], "2026-12-01", "ws")
+    assert store.find_duplicate_media(sha256="b" * 64, dhash="0" * 16, workspace_id="ws") == []
+
+
+def test_the_same_blank_file_is_still_an_exact_match(tmp_path: Path) -> None:
+    store = CaseStore(db_path=tmp_path / "t.db")
+    blank = _encoded(Image.new("RGB", (40, 30), "white"))
+    assert _matches(store, blank, blank)[0]["match_type"] == "exact_sha256"
