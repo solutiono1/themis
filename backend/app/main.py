@@ -7,7 +7,7 @@ import json
 from typing import Any
 
 from pydantic import BaseModel
-from fastapi import FastAPI, Header, HTTPException, Response
+from fastapi import FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -21,8 +21,15 @@ from app.models.schemas import (
     ShipmentAuditInput,
     VerifyRequest,
     VerifyResponse,
+    WorkflowType,
 )
-from app.payments.x402 import AUDIT_PRICING_USD, build_402_payload, verify_payment_header
+from app.payments.x402 import (
+    AUDIT_PRICING_USD,
+    PaymentGate,
+    PaymentRejected,
+    PaymentsUnavailable,
+    SettlementUnknown,
+)
 from app.pqc.service import PQCService
 from app.storage.store import CaseStore, sanitize_workspace_id
 
@@ -197,70 +204,88 @@ async def get_pqc_public_keys() -> dict[str, Any]:
 
 @app.get("/api/v1/metered/pricing")
 async def metered_pricing() -> dict[str, Any]:
-    """Return x402 Base USDC and Bittensor Gamma per-audit pricing schedule."""
+    """Return the per-audit price list and whether real payments are switched on."""
+    gate = PaymentGate(settings, _case_store)
     return {
         "protocol": "x402-v1",
-        "supported_rails": ["base-usdc", "bittensor-gamma"],
+        "payments_mode": gate.mode,
+        "supported_rails": gate.supported_rails,
         "pricing_usd": AUDIT_PRICING_USD,
         "web2_manual_review_benchmark_usd": 45.0,
     }
 
 
+async def _run_metered(
+    workflow: WorkflowType,
+    payload: ShipmentAuditInput | ClaimAuditInput,
+    path: str,
+    x_payment: str | None,
+    ws: str,
+) -> JSONResponse:
+    """Verify payment, run the audit, settle, and only then release the dossier."""
+    gate = PaymentGate(settings, _case_store)
+    try:
+        payment = await gate.authorize(x_payment, workflow, path)
+    except PaymentsUnavailable as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except PaymentRejected as exc:
+        return _payment_required(gate, path, workflow, str(exc))
+
+    try:
+        if isinstance(payload, ShipmentAuditInput):
+            result = await _orchestrator.run_shipment_audit(payload, workspace_id=ws)
+        else:
+            result = await _orchestrator.run_claim_audit(payload, workspace_id=ws)
+    except Exception as exc:
+        gate.release(payment)
+        if isinstance(exc, ValueError):
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise
+
+    case_id = result["dossier"]["case_id"]
+    try:
+        receipt = await gate.settle(payment)
+    except PaymentRejected as exc:
+        _case_store.delete_case(case_id, workspace_id=ws)
+        return _payment_required(gate, path, workflow, str(exc))
+    except SettlementUnknown as exc:
+        _case_store.delete_case(case_id, workspace_id=ws)
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
+
+    result["payment_receipt"] = receipt
+    encoded = base64.b64encode(json.dumps(receipt).encode("utf-8")).decode("ascii")
+    return JSONResponse(content=result, headers={"X-PAYMENT-RESPONSE": encoded})
+
+
+def _payment_required(gate: PaymentGate, path: str, workflow: str, error: str) -> JSONResponse:
+    body = gate.challenge(path, workflow, error)
+    encoded = base64.b64encode(json.dumps(body).encode("utf-8")).decode("ascii")
+    return JSONResponse(
+        status_code=402, content=body, headers={"X-PAYMENT-REQUIRED": encoded}
+    )
+
+
 @app.post("/api/v1/metered/audit/shipment")
 async def metered_audit_shipment(
     payload: ShipmentAuditInput,
-    response: Response,
     x_payment: str | None = Header(default=None, alias="X-PAYMENT"),
     x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
 ) -> Any:
-    """Metered Pre-Shipment Gate supporting HTTP 402 (x402 Base USDC / Bittensor Gamma)."""
+    """Metered Pre-Shipment Gate (HTTP 402)."""
     ws = sanitize_workspace_id(x_themis_workspace)
-    ok, receipt_or_err = verify_payment_header(x_payment, "shipment_audit")
-    if not ok:
-        body_402 = build_402_payload("/api/v1/metered/audit/shipment", "shipment_audit")
-        body_402["error"] = receipt_or_err
-        return JSONResponse(
-            status_code=402,
-            content=body_402,
-            headers={
-                "X-PAYMENT-REQUIRED": base64.b64encode(
-                    json.dumps(body_402).encode("utf-8")
-                ).decode("ascii")
-            },
-        )
-    result = await _orchestrator.run_shipment_audit(payload, workspace_id=ws)
-    result["payment_receipt"] = receipt_or_err
-    response.headers["X-PAYMENT-RESPONSE"] = base64.b64encode(
-        json.dumps(receipt_or_err).encode("utf-8")
-    ).decode("ascii")
-    return result
+    return await _run_metered(
+        "shipment_audit", payload, "/api/v1/metered/audit/shipment", x_payment, ws
+    )
 
 
 @app.post("/api/v1/metered/audit/claim")
 async def metered_audit_claim(
     payload: ClaimAuditInput,
-    response: Response,
     x_payment: str | None = Header(default=None, alias="X-PAYMENT"),
     x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
 ) -> Any:
-    """Metered Cargo Claim Gate supporting HTTP 402 (x402 Base USDC / Bittensor Gamma)."""
+    """Metered Cargo Claim Gate (HTTP 402)."""
     ws = sanitize_workspace_id(x_themis_workspace)
-    ok, receipt_or_err = verify_payment_header(x_payment, "claim_audit")
-    if not ok:
-        body_402 = build_402_payload("/api/v1/metered/audit/claim", "claim_audit")
-        body_402["error"] = receipt_or_err
-        return JSONResponse(
-            status_code=402,
-            content=body_402,
-            headers={
-                "X-PAYMENT-REQUIRED": base64.b64encode(
-                    json.dumps(body_402).encode("utf-8")
-                ).decode("ascii")
-            },
-        )
-    result = await _orchestrator.run_claim_audit(payload, workspace_id=ws)
-    result["payment_receipt"] = receipt_or_err
-    response.headers["X-PAYMENT-RESPONSE"] = base64.b64encode(
-        json.dumps(receipt_or_err).encode("utf-8")
-    ).decode("ascii")
-    return result
+    return await _run_metered(
+        "claim_audit", payload, "/api/v1/metered/audit/claim", x_payment, ws
+    )

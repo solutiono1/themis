@@ -1,5 +1,7 @@
 """Application settings loaded from environment variables."""
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -27,6 +29,15 @@ class Settings(BaseSettings):
     desearch_api_key: str = ""
     chutes_api_key: str = ""
     blockmachine_rpc_url: str = "https://rpc.blockmachine.io"
+
+    # Metered endpoint payments: "disabled" (default), "sandbox" (no money moves) or "x402"
+    themis_payments_mode: Literal["disabled", "sandbox", "x402"] = "disabled"
+    themis_public_base_url: str = ""
+    x402_facilitator_url: str = ""
+    x402_facilitator_api_key: str = ""
+    x402_pay_to: str = ""
+    x402_network: str = "base"
+    x402_asset: str = "0x833589fCD6eDb6E08f4c7C32D4f71b54bdA02913"
 
     alpharidge_api_key: str = ""
     bitts_api_key: str = ""

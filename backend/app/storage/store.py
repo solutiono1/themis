@@ -27,6 +27,16 @@ MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 10 MB per file
 _DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "themis.db"
 DEFAULT_WORKSPACE_ID = "default"
 
+_PAYMENT_RECEIPTS_DDL = """
+CREATE TABLE IF NOT EXISTS payment_receipts (
+    payment_id TEXT PRIMARY KEY,
+    workflow TEXT NOT NULL,
+    status TEXT NOT NULL,
+    transaction_ref TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL
+)
+"""
+
 
 def sanitize_workspace_id(workspace_id: str | None) -> str:
     """Normalize and constrain X-Themis-Workspace header values."""
@@ -185,6 +195,9 @@ class CaseStore:
                     ON media_hashes (workspace_id)
                     """
                 )
+                cur.execute(_PAYMENT_RECEIPTS_DDL)
+                # Supabase serves public tables over its API unless row-level security is on
+                cur.execute("ALTER TABLE payment_receipts ENABLE ROW LEVEL SECURITY")
                 conn.commit()
             finally:
                 conn.close()
@@ -248,6 +261,7 @@ class CaseStore:
                 ON media_hashes (workspace_id)
                 """
             )
+            conn.execute(_PAYMENT_RECEIPTS_DDL)
             conn.commit()
 
     def save_case(
@@ -544,3 +558,43 @@ class CaseStore:
             conn.execute(del_media, (case_id, ws))
             conn.commit()
             return cur.rowcount > 0
+
+    def _write(self, sql: str, params: tuple[Any, ...]) -> int:
+        """Run one write statement and return the number of affected rows."""
+        conn = self._connect()
+        try:
+            cur = conn.cursor()
+            cur.execute(sql, params)
+            conn.commit()
+            return cur.rowcount
+        finally:
+            conn.close()
+
+    def reserve_payment(self, payment_id: str, workflow: str, created_at: str) -> bool:
+        """Atomically claim a payment. Returns False if it was already used."""
+        p = self._ph()
+        return (
+            self._write(
+                "INSERT INTO payment_receipts (payment_id, workflow, status, created_at) "
+                f"VALUES ({p}, {p}, 'reserved', {p}) ON CONFLICT (payment_id) DO NOTHING",
+                (payment_id, workflow, created_at),
+            )
+            == 1
+        )
+
+    def complete_payment(self, payment_id: str, transaction_ref: str) -> None:
+        """Mark a reserved payment as settled."""
+        p = self._ph()
+        self._write(
+            f"UPDATE payment_receipts SET status = 'settled', transaction_ref = {p} "
+            f"WHERE payment_id = {p}",
+            (transaction_ref, payment_id),
+        )
+
+    def release_payment(self, payment_id: str) -> None:
+        """Free a reserved payment that was definitely not charged."""
+        p = self._ph()
+        self._write(
+            f"DELETE FROM payment_receipts WHERE payment_id = {p} AND status = 'reserved'",
+            (payment_id,),
+        )
