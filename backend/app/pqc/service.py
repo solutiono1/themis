@@ -52,40 +52,85 @@ def _call_pqc_bridge(payload: dict[str, Any]) -> dict[str, Any]:
     return json.loads(proc.stdout)
 
 
+def generate_keys() -> dict[str, str]:
+    """Create a new set of signing and vault keys."""
+    ed_priv = Ed25519PrivateKey.generate()
+    ed_priv_bytes = ed_priv.private_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PrivateFormat.Raw,
+        encryption_algorithm=serialization.NoEncryption(),
+    )
+    ed_pub_bytes = ed_priv.public_key().public_bytes(
+        encoding=serialization.Encoding.Raw,
+        format=serialization.PublicFormat.Raw,
+    )
+    mldsa = _call_pqc_bridge({"op": "keygen_mldsa"})
+    mlkem = _call_pqc_bridge({"op": "keygen_mlkem"})
+
+    return {
+        "ed25519_private_b64": _b64_encode(ed_priv_bytes),
+        "ed25519_public_b64": _b64_encode(ed_pub_bytes),
+        "ml_dsa_65_secret_b64": mldsa["secretKey"],
+        "ml_dsa_65_public_b64": mldsa["publicKey"],
+        "ml_kem_768_secret_b64": mlkem["secretKey"],
+        "ml_kem_768_public_b64": mlkem["publicKey"],
+    }
+
+
+def parse_keys(raw: str) -> dict[str, str]:
+    """Load a key set and check that it is complete and that each pair matches."""
+    try:
+        keys = json.loads(raw)
+        ed_priv = Ed25519PrivateKey.from_private_bytes(_b64_decode(keys["ed25519_private_b64"]))
+        ed_pub = ed_priv.public_key().public_bytes(
+            encoding=serialization.Encoding.Raw,
+            format=serialization.PublicFormat.Raw,
+        )
+        check = _call_pqc_bridge(
+            {
+                "op": "check_keys",
+                "mldsaSecretB64": keys["ml_dsa_65_secret_b64"],
+                "mldsaPublicB64": keys["ml_dsa_65_public_b64"],
+                "mlkemSecretB64": keys["ml_kem_768_secret_b64"],
+                "mlkemPublicB64": keys["ml_kem_768_public_b64"],
+            }
+        )
+        matches = check["valid"] and _b64_encode(ed_pub) == keys["ed25519_public_b64"]
+    except (KeyError, TypeError, ValueError, subprocess.SubprocessError):
+        # Not chained: the original error can contain key material.
+        raise RuntimeError("The Themis key set is malformed or incomplete") from None
+    if not matches:
+        raise RuntimeError("The Themis key set has a public key that does not match its private key")
+    return keys
+
+
 class PQCService:
     """Provides hybrid classical + NIST post-quantum dossier sealing and vault encryption."""
 
     def __init__(self, key_file: Path | None = None) -> None:
-        self.key_file = key_file or _DEFAULT_KEY_FILE
+        self._explicit_key_file = key_file is not None
+        self.key_file = key_file or Path(settings.themis_key_file or _DEFAULT_KEY_FILE)
         self._keys = self._load_or_create_keys()
 
     def _load_or_create_keys(self) -> dict[str, str]:
+        configured = settings.themis_keys_json.get_secret_value().strip()
+        if configured and not self._explicit_key_file:
+            return parse_keys(configured)
         if self.key_file.exists():
-            return json.loads(self.key_file.read_text(encoding="utf-8"))
+            return parse_keys(self.key_file.read_text(encoding="utf-8"))
 
-        ed_priv = Ed25519PrivateKey.generate()
-        ed_priv_bytes = ed_priv.private_bytes(
-            encoding=serialization.Encoding.Raw,
-            format=serialization.PrivateFormat.Raw,
-            encryption_algorithm=serialization.NoEncryption(),
-        )
-        ed_pub_bytes = ed_priv.public_key().public_bytes(
-            encoding=serialization.Encoding.Raw,
-            format=serialization.PublicFormat.Raw,
-        )
-        mldsa = _call_pqc_bridge({"op": "keygen_mldsa"})
-        mlkem = _call_pqc_bridge({"op": "keygen_mlkem"})
+        # New keys on a server would orphan every earlier seal and vault, so refuse to start.
+        if settings.is_deployed:
+            raise RuntimeError(
+                "No signing keys found. Set THEMIS_KEYS_JSON (create it with "
+                "`python -m app.pqc.keygen`) or point THEMIS_KEY_FILE at a persistent volume."
+            )
 
-        keys = {
-            "ed25519_private_b64": _b64_encode(ed_priv_bytes),
-            "ed25519_public_b64": _b64_encode(ed_pub_bytes),
-            "ml_dsa_65_secret_b64": mldsa["secretKey"],
-            "ml_dsa_65_public_b64": mldsa["publicKey"],
-            "ml_kem_768_secret_b64": mlkem["secretKey"],
-            "ml_kem_768_public_b64": mlkem["publicKey"],
-        }
+        keys = generate_keys()
         self.key_file.parent.mkdir(parents=True, exist_ok=True)
-        self.key_file.write_text(json.dumps(keys, indent=2), encoding="utf-8")
+        fd = os.open(self.key_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            json.dump(keys, handle, indent=2)
         return keys
 
     @property
