@@ -200,7 +200,17 @@ class PQCService:
                 "errors": ["Missing signature block"],
             }
 
-        canonical_bytes = canonicalize_payload(signed_dossier)
+        try:
+            canonical_bytes = canonicalize_payload(signed_dossier)
+        except (ValueError, RecursionError):
+            return {
+                "valid": False,
+                "sha256_match": False,
+                "ed25519_valid": False,
+                "ml_dsa_65_valid": False,
+                "key_trusted": False,
+                "errors": ["Dossier contains values that JSON cannot represent"],
+            }
         computed_sha256 = sha256_hex(canonical_bytes)
         claimed_sha256 = str(sig_block.get("payload_sha256", ""))
         sha256_match = computed_sha256 == claimed_sha256

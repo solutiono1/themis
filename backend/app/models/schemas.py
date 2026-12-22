@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 MAX_TEXT = 100_000
 MAX_ATTACHMENTS = 8
 MAX_LINE_ITEMS = 500
+MAX_AMOUNT = 1e12
 
 WorkflowType = Literal["shipment_audit", "claim_audit"]
 VerdictType = Literal["APPROVE", "HOLD_FOR_REVIEW", "ESCALATE_SIU", "REJECT"]
@@ -40,9 +41,9 @@ class LineItemInput(BaseModel):
     sku: str = Field("", max_length=300)
     description: str = Field(..., min_length=1, max_length=300)
     hs_code: str = Field("", max_length=300)
-    quantity: float = Field(..., gt=0)
-    unit_price_usd: float = Field(..., ge=0)
-    declared_total_usd: float = Field(..., ge=0)
+    quantity: float = Field(..., gt=0, le=MAX_AMOUNT, allow_inf_nan=False)
+    unit_price_usd: float = Field(..., ge=0, le=MAX_AMOUNT, allow_inf_nan=False)
+    declared_total_usd: float = Field(..., ge=0, le=MAX_AMOUNT, allow_inf_nan=False)
 
 
 class ShipmentAuditInput(BaseModel):
@@ -55,7 +56,7 @@ class ShipmentAuditInput(BaseModel):
     origin_port: str = Field(..., min_length=2, max_length=300)
     destination_port: str = Field(..., min_length=2, max_length=300)
     shipment_date: str = Field(..., min_length=4, max_length=300)
-    declared_value_usd: float = Field(..., ge=0)
+    declared_value_usd: float = Field(..., ge=0, le=MAX_AMOUNT, allow_inf_nan=False)
     currency: str = Field("USD", max_length=10)
     invoice_text: str = Field("", max_length=MAX_TEXT)
     line_items: list[LineItemInput] = Field(default_factory=list, max_length=MAX_LINE_ITEMS)
@@ -73,7 +74,7 @@ class ClaimAuditInput(BaseModel):
     incident_date: str = Field(..., min_length=4, max_length=300)
     incident_location: str = Field(..., min_length=2, max_length=300)
     claimed_cause: str = Field(..., min_length=2, max_length=2000)
-    claimed_amount_usd: float = Field(..., ge=0)
+    claimed_amount_usd: float = Field(..., ge=0, le=MAX_AMOUNT, allow_inf_nan=False)
     claim_narrative: str = Field("", max_length=MAX_TEXT)
     repair_invoice_text: str = Field("", max_length=MAX_TEXT)
     line_items: list[LineItemInput] = Field(default_factory=list, max_length=MAX_LINE_ITEMS)
