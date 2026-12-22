@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   ArrowLeft,
   Download,
+  FileText,
   ShieldCheck,
   Lock,
   Blocks,
@@ -14,6 +15,7 @@ import {
   Fingerprint,
 } from "lucide-react";
 import { getCase } from "@/lib/api";
+import { downloadExecutivePdfCertificate } from "@/lib/pdfCertificate";
 import type { AuditResponse } from "@/lib/types";
 import { SubnetTraceGrid } from "./SubnetTraceGrid";
 import { VerdictBadge } from "./VerdictBadge";
@@ -97,6 +99,14 @@ export function DossierViewer({ caseId }: { caseId: string }) {
           Back to Case Ledger
         </Link>
         <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => downloadExecutivePdfCertificate(data)}
+            className="btn-secondary !py-1.5 !px-3 !text-xs"
+          >
+            <FileText className="h-3.5 w-3.5" />
+            Export PDF Certificate
+          </button>
           <button
             type="button"
             onClick={handleDownload}

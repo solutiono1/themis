@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import {
   ShieldAlert,
   FileUp,
+  FileText,
   Play,
   Download,
   ExternalLink,
@@ -15,7 +16,8 @@ import {
   Blocks,
   Fingerprint,
 } from "lucide-react";
-import { auditClaim, auditShipment, listDemos, runDemo } from "@/lib/api";
+import { auditClaim, auditShipment, listDemos, runDemo, type BatchManifestRow } from "@/lib/api";
+import { downloadExecutivePdfCertificate } from "@/lib/pdfCertificate";
 import type {
   AttachmentInput,
   AuditResponse,
@@ -25,6 +27,7 @@ import type {
   ShipmentAuditInput,
   WorkflowType,
 } from "@/lib/types";
+import { BatchManifestPanel } from "./BatchManifestPanel";
 import { SubnetTraceGrid } from "./SubnetTraceGrid";
 import { VerdictBadge } from "./VerdictBadge";
 
@@ -130,6 +133,9 @@ const INPUT_CLS =
 
 export function WorkbenchClient() {
   const [workflow, setWorkflow] = useState<WorkflowType>("shipment_audit");
+  const [activeMode, setActiveMode] = useState<"shipment_audit" | "claim_audit" | "batch_csv">(
+    "shipment_audit",
+  );
   const [shipment, setShipment] = useState<ShipmentAuditInput>(DEFAULT_SHIPMENT);
   const [claim, setClaim] = useState<ClaimAuditInput>(DEFAULT_CLAIM);
   const [consent, setConsent] = useState(true);
@@ -202,6 +208,7 @@ export function WorkbenchClient() {
   async function handleRunDemo(scenario: DemoScenario) {
     setError(null);
     setWorkflow(scenario.workflow);
+    setActiveMode(scenario.workflow);
     if (scenario.workflow === "shipment_audit") {
       setShipment(scenario.payload as ShipmentAuditInput);
     } else {
@@ -277,12 +284,15 @@ export function WorkbenchClient() {
             </h1>
           </div>
 
-          <div className="inline-flex p-1 rounded-lg bg-[#F5F4F1] border border-[#E5E3DD] self-start">
+          <div className="inline-flex flex-wrap p-1 rounded-lg bg-[#F5F4F1] border border-[#E5E3DD] self-start gap-1">
             <button
               type="button"
-              onClick={() => setWorkflow("shipment_audit")}
+              onClick={() => {
+                setWorkflow("shipment_audit");
+                setActiveMode("shipment_audit");
+              }}
               className={`px-3.5 py-2 rounded-md text-xs font-medium transition-colors ${
-                workflow === "shipment_audit"
+                activeMode === "shipment_audit"
                   ? "bg-[#141413] text-white"
                   : "text-[#66645E] hover:text-[#141413]"
               }`}
@@ -291,14 +301,28 @@ export function WorkbenchClient() {
             </button>
             <button
               type="button"
-              onClick={() => setWorkflow("claim_audit")}
+              onClick={() => {
+                setWorkflow("claim_audit");
+                setActiveMode("claim_audit");
+              }}
               className={`px-3.5 py-2 rounded-md text-xs font-medium transition-colors ${
-                workflow === "claim_audit"
+                activeMode === "claim_audit"
                   ? "bg-[#141413] text-white"
                   : "text-[#66645E] hover:text-[#141413]"
               }`}
             >
               Cargo Claim Gate
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveMode("batch_csv")}
+              className={`px-3.5 py-2 rounded-md text-xs font-medium transition-colors ${
+                activeMode === "batch_csv"
+                  ? "bg-[#141413] text-white"
+                  : "text-[#66645E] hover:text-[#141413]"
+              }`}
+            >
+              Batch CSV Manifest
             </button>
           </div>
         </div>
@@ -335,7 +359,37 @@ export function WorkbenchClient() {
         </div>
       )}
 
-      {/* Split Workspace */}
+      {/* Batch CSV Manifest Screening Mode */}
+      {activeMode === "batch_csv" ? (
+        <BatchManifestPanel
+          onSelectForDeepAudit={(row: BatchManifestRow) => {
+            setShipment((prev) => ({
+              ...prev,
+              case_ref: row.case_ref,
+              supplier_name: row.supplier_name,
+              supplier_domain: row.supplier_domain,
+              origin_country: row.origin_country,
+              origin_port: row.origin_port,
+              destination_port: row.destination_port,
+              declared_value_usd: row.declared_value_usd,
+              invoice_text: `MANIFEST ROW ${row.case_ref} | HS ${row.hs_code} | ${row.description} | Declared Value: $${row.declared_value_usd}`,
+              line_items: [
+                {
+                  sku: row.case_ref,
+                  description: row.description,
+                  hs_code: row.hs_code,
+                  quantity: 1,
+                  unit_price_usd: row.declared_value_usd,
+                  declared_total_usd: row.declared_value_usd,
+                },
+              ],
+            }));
+            setWorkflow("shipment_audit");
+            setActiveMode("shipment_audit");
+          }}
+        />
+      ) : (
+      /* Split Workspace */
       <div className="grid grid-cols-1 xl:grid-cols-12 gap-6 items-start">
         {/* Left: Intake Form */}
         <form
@@ -821,6 +875,14 @@ export function WorkbenchClient() {
                   </Link>
                   <button
                     type="button"
+                    onClick={() => result && downloadExecutivePdfCertificate(result)}
+                    className="btn-secondary !py-1.5 !px-3 !text-xs"
+                  >
+                    <FileText className="h-3.5 w-3.5" />
+                    Export PDF Certificate
+                  </button>
+                  <button
+                    type="button"
                     onClick={handleDownloadDossier}
                     className="btn-secondary !py-1.5 !px-3 !text-xs"
                   >
@@ -876,6 +938,7 @@ export function WorkbenchClient() {
           )}
         </div>
       </div>
+      )}
     </div>
   );
 }

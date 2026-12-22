@@ -16,6 +16,7 @@ import { getHealth } from "@/lib/api";
 import type { HealthResponse } from "@/lib/types";
 import { Navbar } from "./Navbar";
 import { Footer } from "./Footer";
+import { WorkspaceAuthControl } from "./WorkspaceAuthControl";
 
 const APP_ROUTES = ["/workbench", "/cases", "/verify"];
 
@@ -124,7 +125,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               </Link>
             );
           })}
-          <div className="pt-2 mt-2 border-t border-[#E5E3DD]">
+          <div className="pt-2 mt-2 border-t border-[#E5E3DD] space-y-2">
+            <WorkspaceAuthControl />
             <Link
               href="/"
               onClick={() => setMobileOpen(false)}
@@ -182,6 +184,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
 
         <div className="space-y-3 pt-4 border-t border-[#E5E3DD]">
+          <WorkspaceAuthControl />
+
           {configured !== null && (
             <div className="flex items-center justify-between px-3 py-2 rounded-lg bg-[#F8F7F4] border border-[#E5E3DD]">
               <span className="inline-flex items-center gap-2 font-mono text-[10px] uppercase tracking-wider text-[#3D3B37]">
