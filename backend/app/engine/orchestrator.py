@@ -86,7 +86,7 @@ def compute_verdict(
     if strongest >= 0.85:
         floor = strongest * 0.78
     elif max(local_risk, forensics_risk) >= 0.35:
-        floor = 0.35
+        floor = max(0.35, max(local_risk, forensics_risk) * 0.6)
     else:
         floor = 0.0
     if forensics_risk >= 0.90:
