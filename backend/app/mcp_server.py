@@ -42,7 +42,6 @@ TOOLS: list[dict[str, Any]] = [
                 "invoice_text": {"type": "string"},
                 "line_items": {"type": "array", "items": {"type": "object"}},
                 "attachments": {"type": "array", "items": {"type": "object"}},
-                "enforce_tee": {"type": "boolean", "default": True},
                 "encrypt_vault": {"type": "boolean", "default": True},
             },
             "required": [
@@ -75,7 +74,6 @@ TOOLS: list[dict[str, Any]] = [
                 "repair_invoice_text": {"type": "string"},
                 "line_items": {"type": "array", "items": {"type": "object"}},
                 "attachments": {"type": "array", "items": {"type": "object"}},
-                "enforce_tee": {"type": "boolean", "default": True},
                 "encrypt_vault": {"type": "boolean", "default": True},
             },
             "required": [

@@ -36,7 +36,7 @@ def minimize_for_osint(context: dict[str, Any]) -> dict[str, Any]:
 
 
 class SubnetAdapter(ABC):
-    """Abstract base class for all 7 Bittensor subnet adapters."""
+    """Abstract base class for all Bittensor subnet adapters."""
 
     subnet_id: str
     subnet_name: str
@@ -53,15 +53,21 @@ class SubnetAdapter(ABC):
     async def execute_live(self, context: dict[str, Any]) -> dict[str, Any]:
         """Run the live upstream API call against the Bittensor subnet."""
 
-    @abstractmethod
-    def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
-        """Run deterministic local fallback logic when no key is set or upstream fails."""
+    def not_run_result(self) -> dict[str, Any]:
+        """Describe a check that did not happen. It must never read like a finding."""
+        return {
+            "confidence": 0.0,
+            "risk_signal": 0.0,
+            "summary": f"Not run. {self.subnet_name} gave no result, so this check was not done.",
+            "flags": [],
+            "findings": {"performed": False},
+        }
 
     async def run(self, context: dict[str, Any]) -> SubnetResult:
         """Execute subnet with timeout circuit-breaker and honest live/fallback reporting."""
         start = time.perf_counter()
         mode: str = "fallback"
-        status: str = "ok"
+        status: str = "skipped"
         error_note: str | None = None
 
         if self.has_live_key():
@@ -72,6 +78,7 @@ class SubnetAdapter(ABC):
                         timeout=settings.themis_subnet_timeout_seconds,
                     )
                     mode = "live"
+                    status = "ok"
                     error_note = None
                     break
                 except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
@@ -79,17 +86,17 @@ class SubnetAdapter(ABC):
                         await asyncio.sleep(0.8 * (attempt + 1))
                         continue
                     error_note = f"Live call degraded ({type(exc).__name__}): {exc}"
-                    raw = self.execute_fallback(context)
+                    raw = self.not_run_result()
                     mode = "fallback"
                     status = "degraded"
                 except Exception as exc:
                     error_note = f"Live call degraded ({type(exc).__name__}): {exc}"
-                    raw = self.execute_fallback(context)
+                    raw = self.not_run_result()
                     mode = "fallback"
                     status = "degraded"
                     break
         else:
-            raw = self.execute_fallback(context)
+            raw = self.not_run_result()
 
         elapsed_ms = max(1, int((time.perf_counter() - start) * 1000))
         findings = dict(raw.get("findings", {}))
@@ -110,6 +117,6 @@ class SubnetAdapter(ABC):
             flags=list(raw.get("flags", [])),
             findings=findings,
             raw_digest=digest,
-            estimated_usd_cost=self.estimated_live_usd,
-            web2_baseline_usd_cost=self.web2_baseline_usd,
+            estimated_usd_cost=self.estimated_live_usd if mode == "live" else 0.0,
+            web2_baseline_usd_cost=self.web2_baseline_usd if mode == "live" else 0.0,
         )

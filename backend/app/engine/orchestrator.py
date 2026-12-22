@@ -11,6 +11,7 @@ from typing import Any
 
 from app.engine.demos import SIMULATED_RESULTS
 from app.engine.redaction import build_redactor
+from app.engine.rules import run_local_checks
 from app.forensics.analyzer import analyze_case_attachments
 from app.models.schemas import (
     ClaimAuditInput,
@@ -47,36 +48,50 @@ _VAULT_FIELDS = (
 _SUBNET_WEIGHTS: dict[str, float] = {
     "SN28": 0.24,
     "SN64": 0.22,
-    "SN4": 0.16,
     "SN22": 0.16,
     "SN13": 0.12,
     "SN45": 0.10,
 }
 
 
+# Subnets that look at the case itself. An approval needs at least one of them.
+_EVIDENCE_SUBNETS = {"SN28", "SN64", "SN22", "SN13"}
+
+
 def compute_verdict(
     workflow: WorkflowType,
     results: list[SubnetResult],
+    local_risk: float = 0.0,
     forensics_risk: float = 0.0,
-    forensics_flags: list[str] | None = None,
+    local_flags: list[str] | None = None,
 ) -> tuple[int, VerdictType, list[str]]:
-    """Aggregate subnet risk signals and local artifact forensics into a 0-100 score and verdict."""
-    weighted_sum = 0.0
-    max_signal = forensics_risk
-    all_flags: list[str] = list(forensics_flags or [])
+    """Combine subnet, local and file findings into a 0-100 score and verdict.
 
+    Checks that did not run are left out. They do not count as low risk.
+    """
+    flags = list(local_flags or [])
     for res in results:
-        all_flags.extend(res.flags)
-        weight = _SUBNET_WEIGHTS.get(res.subnet_id, 0.0)
-        weighted_sum += res.risk_signal * weight
-        if res.subnet_id in _SUBNET_WEIGHTS:
-            max_signal = max(max_signal, res.risk_signal)
+        flags.extend(res.flags)
 
-    # Prevent a single high-confidence forensic or compliance smoking gun from being diluted
-    blended = max(weighted_sum, max_signal * 0.78 if max_signal >= 0.85 else 0.0)
+    scored = [r for r in results if r.mode != "fallback" and r.subnet_id in _SUBNET_WEIGHTS]
+    total_weight = sum(_SUBNET_WEIGHTS[r.subnet_id] for r in scored)
+    average = (
+        sum(r.risk_signal * _SUBNET_WEIGHTS[r.subnet_id] for r in scored) / total_weight
+        if scored
+        else 0.0
+    )
+
+    # One strong finding must not be averaged away
+    strongest = max([local_risk, forensics_risk, *(r.risk_signal for r in scored)])
+    if strongest >= 0.85:
+        floor = strongest * 0.78
+    elif max(local_risk, forensics_risk) >= 0.35:
+        floor = 0.35
+    else:
+        floor = 0.0
     if forensics_risk >= 0.90:
-        blended = max(blended, forensics_risk * 0.90)
-    risk_score = max(0, min(100, round(blended * 100)))
+        floor = max(floor, forensics_risk * 0.90)
+    risk_score = max(0, min(100, round(max(average, floor) * 100)))
 
     if workflow == "shipment_audit":
         if risk_score >= 70:
@@ -93,7 +108,11 @@ def compute_verdict(
         else:
             verdict = "APPROVE"
 
-    return risk_score, verdict, all_flags
+    if verdict == "APPROVE" and not any(r.subnet_id in _EVIDENCE_SUBNETS for r in scored):
+        verdict = "HOLD_FOR_REVIEW"
+        flags.append("No live document or web check was available, so this cannot be auto-approved")
+
+    return risk_score, verdict, flags
 
 
 def _simulate(result: SubnetResult, demo_id: str) -> SubnetResult:
@@ -106,6 +125,7 @@ def _simulate(result: SubnetResult, demo_id: str) -> SubnetResult:
         update={
             "mode": "simulated",
             "status": "ok",
+            "confidence": 1.0,
             "risk_signal": scripted["risk_signal"],
             "summary": f"Simulated for this demo: {scripted['summary']}",
             "flags": [f"[Simulated] {flag}" for flag in scripted.get("flags", [])],
@@ -229,7 +249,7 @@ class ThemisOrchestrator:
             if isinstance(item, SubnetResult):
                 results.append(item)
             else:
-                fb = adapter.execute_fallback(context)
+                skipped = adapter.not_run_result()
                 results.append(
                     SubnetResult(
                         subnet_id=adapter.subnet_id,
@@ -238,16 +258,14 @@ class ThemisOrchestrator:
                         mode="fallback",
                         status="degraded",
                         latency_ms=1,
-                        confidence=float(fb.get("confidence", 0.8)),
-                        risk_signal=float(fb.get("risk_signal", 0.2)),
-                        summary=f"Recovered via fallback after error: {item}",
-                        flags=list(fb.get("flags", [])),
-                        findings=dict(fb.get("findings", {})),
-                        raw_digest="error-recovery",
-                        estimated_usd_cost=adapter.estimated_live_usd,
-                        web2_baseline_usd_cost=adapter.web2_baseline_usd,
+                        raw_digest=sha256_hex(canonicalize_payload(skipped["findings"])),
+                        estimated_usd_cost=0.0,
+                        web2_baseline_usd_cost=0.0,
+                        **skipped,
                     )
                 )
+
+        local = run_local_checks(context)
 
         if demo_id:
             title = f"[DEMO] {title}"
@@ -256,8 +274,9 @@ class ThemisOrchestrator:
         risk_score, verdict, flags = compute_verdict(
             workflow,
             results,
+            local_risk=float(local["risk_signal"]),
             forensics_risk=float(forensics["risk_signal"]),
-            forensics_flags=list(forensics["flags"]),
+            local_flags=[*local["flags"], *forensics["flags"]],
         )
         total_latency_ms = max(1, int((time.perf_counter() - started) * 1000))
 
@@ -333,6 +352,7 @@ class ThemisOrchestrator:
                 "parent_hash": anchor.get("parent_hash"),
             },
             "subnet_trace": trace,
+            "local_checks": redact(local),
             "artifact_forensics": redact(
                 {
                     "files_inspected": forensics["files_inspected"],
@@ -341,7 +361,7 @@ class ThemisOrchestrator:
                 }
             ),
             "privacy_controls": {
-                "tee_enforced": bool(context.get("enforce_tee", True)),
+                "tee_attestation_verified": False,
                 "osint_pii_minimized": True,
                 "vault_encrypted": vault_envelope is not None,
                 "vault_kem": vault_envelope["kem_algorithm"] if vault_envelope else None,

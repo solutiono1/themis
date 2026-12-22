@@ -51,7 +51,6 @@ DEMO_SCENARIOS: list[dict[str, Any]] = [
                     "text_content": "authentic-camera-metadata-qa-pass",
                 }
             ],
-            "enforce_tee": True,
             "encrypt_vault": True,
         },
     },
@@ -99,7 +98,6 @@ DEMO_SCENARIOS: list[dict[str, Any]] = [
                     "text_content": "ai-generated-cargo-pallet",
                 },
             ],
-            "enforce_tee": True,
             "encrypt_vault": True,
         },
     },
@@ -158,7 +156,6 @@ DEMO_SCENARIOS: list[dict[str, Any]] = [
                     "text_content": "tampered-font-total-mismatch",
                 },
             ],
-            "enforce_tee": True,
             "encrypt_vault": True,
         },
     },
@@ -170,7 +167,7 @@ DEMO_SCENARIOS: list[dict[str, Any]] = [
 SIMULATED_RESULTS: dict[str, dict[str, dict[str, Any]]] = {
     "clean_electronics_shipment": {
         "SN28": {"risk_signal": 0.07, "summary": "No signs of tampering in the inspection photo."},
-        "SN4": {"risk_signal": 0.08, "summary": "No unusual payment instructions."},
+        "SN64": {"risk_signal": 0.08, "summary": "No unusual payment instructions."},
         "SN22": {"risk_signal": 0.08, "summary": "Supplier footprint matches public records."},
         "SN13": {"risk_signal": 0.07, "summary": "No adverse posts about the supplier."},
         "SN45": {"risk_signal": 0.10, "summary": "No disruption on the declared route."},
@@ -181,7 +178,7 @@ SIMULATED_RESULTS: dict[str, dict[str, dict[str, Any]]] = {
             "summary": "Bill of lading and loading photo look manipulated.",
             "flags": ["Bill of lading stamp appears spliced", "Loading photo appears AI-generated"],
         },
-        "SN4": {
+        "SN64": {
             "risk_signal": 0.86,
             "summary": "Payment instructions changed.",
             "flags": ["Sudden change to an offshore bank account"],
@@ -208,7 +205,7 @@ SIMULATED_RESULTS: dict[str, dict[str, dict[str, Any]]] = {
             "summary": "Damage photo and invoice look manipulated.",
             "flags": ["Hail dents show AI-editing artifacts", "Invoice total font does not match"],
         },
-        "SN4": {"risk_signal": 0.08, "summary": "No unusual payment instructions."},
+        "SN64": {"risk_signal": 0.08, "summary": "No unusual payment instructions."},
         "SN22": {
             "risk_signal": 0.90,
             "summary": "Weather records contradict the claim.",
