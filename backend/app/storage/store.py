@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import json
+import logging
 import re
 import sqlite3
 import ssl
@@ -11,6 +12,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, unquote, urlparse
 
+from app.config import settings
 from app.forensics.analyzer import hamming_distance_hex
 from app.models.schemas import AttachmentInput
 
@@ -26,6 +28,11 @@ MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # 10 MB per file
 
 _DEFAULT_DB_PATH = Path(__file__).resolve().parents[2] / "data" / "themis.db"
 DEFAULT_WORKSPACE_ID = "default"
+
+# Public CA certificates that sign Supabase database servers (valid to 2031 and 2035)
+_SUPABASE_CA_FILE = Path(__file__).with_name("certs") / "supabase-ca.pem"
+
+logger = logging.getLogger(__name__)
 
 _PAYMENT_RECEIPTS_DDL = """
 CREATE TABLE IF NOT EXISTS payment_receipts (
@@ -88,28 +95,46 @@ def validate_attachments(attachments: list[AttachmentInput]) -> list[AttachmentI
     return validated
 
 
+def _is_private_host(host: str) -> bool:
+    """True for a database on this machine or on Railway's or Docker's private network."""
+    return "." not in host or host.startswith("127.") or host.endswith(".railway.internal")
+
+
+def build_db_ssl_context(host: str, sslmode: str) -> ssl.SSLContext | None:
+    """Return a TLS context that checks the server's certificate and hostname.
+
+    Private hosts may use plain connections. DATABASE_SSL_INSECURE=true turns the check off.
+    """
+    if _is_private_host(host) and sslmode in {"", "disable", "allow", "prefer"}:
+        return None
+    if settings.database_ssl_insecure:
+        logger.warning("DATABASE_SSL_INSECURE is on: the database server is not being verified")
+        if sslmode == "disable":
+            return None
+        context = ssl.create_default_context()
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        return context
+    if sslmode == "disable":
+        raise ValueError("DATABASE_URL turns TLS off for a database on a public host")
+
+    context = ssl.create_default_context()
+    if host.endswith((".supabase.com", ".supabase.co")):
+        context.load_verify_locations(cafile=_SUPABASE_CA_FILE)
+    # Supabase's own CA predates the stricter checks that Python 3.13 turns on by default
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    if settings.database_ssl_root_cert:
+        context.load_verify_locations(cafile=settings.database_ssl_root_cert)
+    return context
+
+
 def _connect_postgres(database_url: str) -> Any:
     """Open a pure-Python pg8000 DB-API connection supporting Neon/Supabase TLS URLs."""
     import pg8000.dbapi
 
     parsed = urlparse(database_url)
-    query = parse_qs(parsed.query)
-    sslmode = (query.get("sslmode") or [""])[0].lower()
     host = parsed.hostname or "localhost"
-    use_ssl = sslmode not in {"disable", "false", "0"} and (
-        sslmode in {"require", "verify-ca", "verify-full", "prefer"}
-        or "neon.tech" in host
-        or "supabase.co" in host
-        or "supabase.com" in host
-        or "railway.app" in host
-    )
-    ssl_ctx = None
-    if use_ssl:
-        ssl_ctx = ssl.create_default_context()
-        if sslmode not in {"verify-ca", "verify-full"}:
-            # Match libpq sslmode=require semantics for Supabase Supavisor pooler CA chains
-            ssl_ctx.check_hostname = False
-            ssl_ctx.verify_mode = ssl.CERT_NONE
+    sslmode = (parse_qs(parsed.query).get("sslmode") or [""])[0].lower()
 
     return pg8000.dbapi.connect(
         user=unquote(parsed.username or ""),
@@ -117,7 +142,7 @@ def _connect_postgres(database_url: str) -> Any:
         host=host,
         port=parsed.port or 5432,
         database=unquote((parsed.path or "").lstrip("/")),
-        ssl_context=ssl_ctx,
+        ssl_context=build_db_ssl_context(host, sslmode),
         timeout=15,
     )
 
@@ -198,6 +223,8 @@ class CaseStore:
                 cur.execute(_PAYMENT_RECEIPTS_DDL)
                 # Supabase serves public tables over its API unless row-level security is on
                 cur.execute("ALTER TABLE payment_receipts ENABLE ROW LEVEL SECURITY")
+                cur.execute("ALTER TABLE dossiers ENABLE ROW LEVEL SECURITY")
+                cur.execute("ALTER TABLE media_hashes ENABLE ROW LEVEL SECURITY")
                 conn.commit()
             finally:
                 conn.close()
