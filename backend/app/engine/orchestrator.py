@@ -9,6 +9,7 @@ import uuid
 from datetime import datetime, timezone
 from typing import Any
 
+from app.engine.redaction import build_redactor
 from app.forensics.analyzer import analyze_case_attachments
 from app.models.schemas import (
     ClaimAuditInput,
@@ -18,6 +19,7 @@ from app.models.schemas import (
     VerdictType,
     WorkflowType,
 )
+from app.pqc.canonical import canonicalize_payload, sha256_hex
 from app.pqc.service import PQCService
 from app.storage.store import CaseStore, validate_attachments
 from app.subnets.adapters import (
@@ -29,6 +31,16 @@ from app.subnets.adapters import (
     SayGMAdapter,
     SomaBittsAdapter,
     TargonAdapter,
+)
+
+# Raw inputs that are only ever stored inside the encrypted vault
+_VAULT_FIELDS = (
+    "claimant_name",
+    "policy_number",
+    "invoice_text",
+    "repair_invoice_text",
+    "claim_narrative",
+    "line_items",
 )
 
 _SUBNET_WEIGHTS: dict[str, float] = {
@@ -133,7 +145,7 @@ class ThemisOrchestrator:
         validated_atts = validate_attachments(payload.attachments)
         ctx = payload.model_copy(update={"attachments": validated_atts}).model_dump()
         ctx["workflow"] = "claim_audit"
-        title = f"{payload.claimant_name} | {payload.policy_number}"
+        title = f"Cargo claim at {payload.incident_location} ({payload.incident_date})"
         exposure_usd = payload.claimed_amount_usd
         return await self._execute_pipeline(
             workflow="claim_audit",
@@ -169,7 +181,6 @@ class ThemisOrchestrator:
 
         # Step 1: SN114 Context Compression before downstream LLM/TEE fan-out
         comp_result = await self.compressor.run(context)
-        context["compressed_summary"] = comp_result.findings.get("compressed_excerpt", "")
 
         # Step 2: Parallel fan-out across 7 subnets with exception isolation
         raw_results = await asyncio.gather(
@@ -237,7 +248,7 @@ class ThemisOrchestrator:
                     "raw_context": {
                         k: v
                         for k, v in context.items()
-                        if k in {"invoice_text", "repair_invoice_text", "claim_narrative", "line_items"}
+                        if k in _VAULT_FIELDS
                     },
                 },
                 sort_keys=True,
@@ -246,18 +257,30 @@ class ThemisOrchestrator:
                 sensitive_blob, aad=case_id.encode("utf-8")
             )
 
+        redact = build_redactor(
+            [str(context.get("claimant_name", "")), str(context.get("policy_number", ""))]
+        )
+        trace = []
+        for result in results:
+            entry = result.model_dump()
+            for key in ("summary", "flags", "findings"):
+                entry[key] = redact(entry[key])
+            if entry["findings"] != result.findings:
+                entry["raw_digest"] = sha256_hex(canonicalize_payload(entry["findings"]))
+            trace.append(entry)
+
         unsigned_dossier: dict[str, Any] = {
             "schema_version": "themis.dossier.v1",
             "case_id": case_id,
-            "case_ref": context.get("case_ref") or case_id,
+            "case_ref": redact(context.get("case_ref") or case_id),
             "workflow": workflow,
-            "title": title,
+            "title": redact(title),
             "created_at": created_at,
             "exposure_usd": exposure_usd,
             "risk_score": risk_score,
             "verdict": verdict,
             "fraud_prevented_usd": exposure_usd if verdict in {"REJECT", "ESCALATE_SIU"} else 0.0,
-            "flags": flags,
+            "flags": redact(flags),
             "telemetry": telemetry.model_dump(),
             "bittensor_anchor": {
                 "subnet": "SN19 Blockmachine",
@@ -265,12 +288,14 @@ class ThemisOrchestrator:
                 "state_root": anchor.get("state_root"),
                 "parent_hash": anchor.get("parent_hash"),
             },
-            "subnet_trace": [r.model_dump() for r in results],
-            "artifact_forensics": {
-                "files_inspected": forensics["files_inspected"],
-                "duplicate_matches": forensics["duplicate_matches"],
-                "file_reports": forensics["file_reports"],
-            },
+            "subnet_trace": trace,
+            "artifact_forensics": redact(
+                {
+                    "files_inspected": forensics["files_inspected"],
+                    "duplicate_matches": forensics["duplicate_matches"],
+                    "file_reports": forensics["file_reports"],
+                }
+            ),
             "privacy_controls": {
                 "tee_enforced": bool(context.get("enforce_tee", True)),
                 "osint_pii_minimized": True,

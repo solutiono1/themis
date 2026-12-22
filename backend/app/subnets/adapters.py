@@ -102,7 +102,6 @@ class SomaBittsAdapter(SubnetAdapter):
                 "original_chars": original_chars,
                 "compressed_chars": len(compressed),
                 "compression_ratio": ratio,
-                "compressed_excerpt": compressed,
             },
         }
 
@@ -153,7 +152,8 @@ class SayGMAdapter(SubnetAdapter):
             "(3) contradiction between claimed cause and invoice/items. "
             "Respond ONLY with valid JSON containing keys: "
             "risk_signal (float 0.0 to 1.0), confidence (float 0.0 to 1.0), "
-            "summary (concise 1-sentence string), flags (list of concise red-flag strings)."
+            "summary (concise 1-sentence string), flags (list of concise red-flag strings). "
+            "Never repeat personal names, addresses, policy numbers or bank details."
         )
         prompt_text = (
             f"{instruction}\n\nCASE: {json.dumps(safe_case_summary)}\n"
@@ -188,7 +188,7 @@ class SayGMAdapter(SubnetAdapter):
             parsed = {
                 "risk_signal": 0.35,
                 "confidence": 0.80,
-                "summary": raw_content.strip()[:220],
+                "summary": "SayGM returned an unstructured answer; review manually.",
                 "flags": [],
             }
         risk_signal = max(0.0, min(1.0, float(parsed.get("risk_signal", 0.2))))
@@ -202,7 +202,6 @@ class SayGMAdapter(SubnetAdapter):
                 "tee_enclave": "Phala-Intel-TDX",
                 "model": model,
                 "vision_images_analyzed": len(image_parts),
-                "raw_analysis": parsed,
             },
         }
 
@@ -362,7 +361,8 @@ class ChutesAdapter(SubnetAdapter):
             "You are a trade compliance and cargo claim auditor. "
             "Inspect the JSON case data for line-item arithmetic errors, HS code mismatches "
             "(e.g. hazardous lithium batteries classified as plastic), or inflated repair totals. "
-            "Return strict JSON with keys: risk_signal (0..1), flags (list of strings), summary (string).\n"
+            "Return strict JSON with keys: risk_signal (0..1), flags (list of strings), summary (string). "
+            "Never repeat personal names, addresses, policy numbers or bank details.\n"
             f"DATA: {json.dumps({k: v for k, v in context.items() if k != 'attachments'})}"
         )
         async with httpx.AsyncClient(timeout=settings.themis_subnet_timeout_seconds) as client:
@@ -391,7 +391,6 @@ class ChutesAdapter(SubnetAdapter):
                 "llm_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-TEE",
                 "computed_line_sum_usd": computed_sum,
                 "declared_total_usd": declared_total,
-                "analysis": parsed,
             },
         }
 
