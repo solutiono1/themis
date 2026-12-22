@@ -77,7 +77,7 @@ def inspect_pdf_bytes(raw: bytes, filename: str) -> dict[str, Any]:
         extracted_text = "\n".join(chunks).strip()[:16000]
 
         meta = reader.metadata or {}
-        for key in ("/Producer", "/Creator", "/Author", "/Title"):
+        for key in ("/Producer", "/Creator"):
             val = meta.get(key)
             if val:
                 metadata_out[key.lstrip("/").lower()] = str(val)
