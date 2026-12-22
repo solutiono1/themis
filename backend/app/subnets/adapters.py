@@ -308,6 +308,11 @@ class DataUniverseAdapter(SubnetAdapter):
     role = "Live Social & Adverse Media Sweep"
     estimated_live_usd = 0.009
     web2_baseline_usd = 2.50
+    timeout_hint = "SN13 is often this slow when no post matches, but this does not prove there are none."
+
+    @property
+    def timeout_seconds(self) -> float:
+        return settings.themis_sn13_timeout_seconds
 
     def has_live_key(self) -> bool:
         return bool(settings.macrocosmos_api_key)
@@ -332,7 +337,7 @@ class DataUniverseAdapter(SubnetAdapter):
                 raise ValueError("Nothing to search for: no known event type and no vendor name")
 
         async with httpx.AsyncClient(
-            timeout=settings.themis_subnet_timeout_seconds,
+            timeout=self.timeout_seconds,
             http2=True,
         ) as client:
             resp = await client.post(

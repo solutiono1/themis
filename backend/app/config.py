@@ -11,6 +11,8 @@ class Settings(BaseSettings):
 
     themis_env: str = "development"
     themis_subnet_timeout_seconds: float = 25.0
+    # SN13 does not answer quickly when no post matches, so it gets a shorter limit
+    themis_sn13_timeout_seconds: float = 18.0
     database_url: str = ""
     # Extra CA file for a Postgres host whose certificate is not publicly trusted
     database_ssl_root_cert: str = ""

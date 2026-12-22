@@ -43,6 +43,12 @@ class SubnetAdapter(ABC):
     role: str
     estimated_live_usd: float = 0.01
     web2_baseline_usd: float = 1.50
+    # What a timeout means for this subnet, shown to the reviewer
+    timeout_hint: str = ""
+
+    @property
+    def timeout_seconds(self) -> float:
+        return settings.themis_subnet_timeout_seconds
 
     @abstractmethod
     def has_live_key(self) -> bool:
@@ -74,7 +80,7 @@ class SubnetAdapter(ABC):
                 try:
                     raw = await asyncio.wait_for(
                         self.execute_live(context),
-                        timeout=settings.themis_subnet_timeout_seconds,
+                        timeout=self.timeout_seconds,
                     )
                     mode = "live"
                     status = "ok"
@@ -88,6 +94,14 @@ class SubnetAdapter(ABC):
                     raw = self.not_run_result()
                     mode = "fallback"
                     status = "degraded"
+                except (TimeoutError, httpx.TimeoutException):
+                    error_note = f"No answer within {self.timeout_seconds:g} seconds."
+                    if self.timeout_hint:
+                        error_note += f" {self.timeout_hint}"
+                    raw = self.not_run_result()
+                    raw["summary"] = f"Not completed. {error_note}"
+                    status = "degraded"
+                    break
                 except Exception as exc:
                     error_note = f"Live call degraded ({type(exc).__name__}): {exc}"
                     raw = self.not_run_result()

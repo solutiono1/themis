@@ -88,7 +88,7 @@ Every adapter implements a uniform async interface returning a `SubnetResult`:
 ---
 
 ## 4. Resilience & Circuit-Breaking
-- Each subnet call executes with an explicit async timeout (`SUBNET_TIMEOUT_SECONDS`, default `15s`) inside `asyncio.gather(..., return_exceptions=True)`.
+- Each subnet call executes with an explicit async timeout (`THEMIS_SUBNET_TIMEOUT_SECONDS`, default `25s`; `THEMIS_SN13_TIMEOUT_SECONDS`, default `18s`, for SN13) inside `asyncio.gather(..., return_exceptions=True)`.
 - If one non-critical subnet times out or hits a rate limit, the orchestrator logs the degraded step, marks its status cleanly, and continues adjudication using remaining subnet signals rather than crashing the case.
 
 ---
