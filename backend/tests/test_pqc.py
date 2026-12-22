@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from app.config import settings
 from app.pqc.service import PQCService
 
 
@@ -45,3 +46,20 @@ def test_mlkem_vault_seal_and_open_roundtrip(tmp_path: Path) -> None:
 
     decrypted = svc.open_vault_payload(envelope)
     assert decrypted == secret_invoice
+
+
+def test_dossier_resigned_with_another_key_is_rejected(tmp_path: Path, monkeypatch) -> None:
+    """Valid signatures are not enough: the signing key must be one we trust."""
+    themis = PQCService(key_file=tmp_path / "themis.json")
+    attacker = PQCService(key_file=tmp_path / "attacker.json")
+    dossier = themis.sign_dossier({"case_id": "THM-1", "verdict": "REJECT"})
+    forged = attacker.sign_dossier({**dossier, "verdict": "APPROVE"})
+    forged["signature"]["key_id"] = themis.key_id  # claiming our ID must not help
+
+    result = themis.verify_dossier(forged)
+    assert result["ed25519_valid"] and result["ml_dsa_65_valid"] and result["sha256_match"]
+    assert result["key_trusted"] is False
+    assert result["valid"] is False
+
+    monkeypatch.setattr(settings, "themis_trusted_key_ids", f" {attacker.key_id.upper()} ,")
+    assert themis.verify_dossier(forged)["valid"] is True

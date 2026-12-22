@@ -198,6 +198,7 @@ async def get_pqc_public_keys() -> dict[str, Any]:
     return {
         "signature_algorithms": ["Ed25519", "ML-DSA-65 (NIST FIPS-204)"],
         "kem_algorithm": "ML-KEM-768 (NIST FIPS-203)",
+        "key_id": _pqc_service.key_id,
         "keys": _pqc_service.public_bundle,
     }
 

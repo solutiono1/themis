@@ -30,6 +30,9 @@ class Settings(BaseSettings):
     chutes_api_key: str = ""
     blockmachine_rpc_url: str = "https://rpc.blockmachine.io"
 
+    # Comma-separated IDs of retired signing keys whose dossiers should still verify
+    themis_trusted_key_ids: str = ""
+
     # Metered endpoint payments: "disabled" (default), "sandbox" (no money moves) or "x402"
     themis_payments_mode: Literal["disabled", "sandbox", "x402"] = "disabled"
     themis_public_base_url: str = ""
