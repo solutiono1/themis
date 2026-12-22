@@ -58,6 +58,18 @@ switch (req.op) {
     out = { sharedSecret: toB64(sharedSecret) };
     break;
   }
+  case "check_keys": {
+    const msg = new Uint8Array(32);
+    const sig = ml_dsa65.sign(msg, fromB64(req.mldsaSecretB64));
+    const { cipherText, sharedSecret } = ml_kem768.encapsulate(fromB64(req.mlkemPublicB64));
+    const opened = ml_kem768.decapsulate(cipherText, fromB64(req.mlkemSecretB64));
+    out = {
+      valid:
+        ml_dsa65.verify(sig, msg, fromB64(req.mldsaPublicB64)) &&
+        toB64(sharedSecret) === toB64(opened),
+    };
+    break;
+  }
   default:
     throw new Error(`Unsupported PQC op: ${req.op}`);
 }

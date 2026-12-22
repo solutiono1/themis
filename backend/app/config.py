@@ -2,6 +2,7 @@
 
 from typing import Literal
 
+from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -36,6 +37,13 @@ class Settings(BaseSettings):
     chutes_api_key: str = ""
     blockmachine_rpc_url: str = "https://rpc.blockmachine.io"
 
+    # Signing and vault keys as JSON, from `python -m app.pqc.keygen`. Keep this secret.
+    themis_keys_json: SecretStr = SecretStr("")
+    # Or a key file on a persistent volume
+    themis_key_file: str = ""
+    # Set by Railway on every deployment
+    railway_environment_id: str = ""
+
     # Comma-separated IDs of retired signing keys whose dossiers should still verify
     themis_trusted_key_ids: str = ""
 
@@ -56,6 +64,11 @@ class Settings(BaseSettings):
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def is_deployed(self) -> bool:
+        """True on a hosted server, where the local disk is wiped on every deploy."""
+        return self.themis_env.lower() == "production" or bool(self.railway_environment_id)
 
 
 settings = Settings()
