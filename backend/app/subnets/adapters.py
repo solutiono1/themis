@@ -26,45 +26,6 @@ def _extract_json_object(raw_text: str) -> dict[str, Any]:
     return json.loads(cleaned)
 
 
-def _deterministic_line_item_audit(context: dict[str, Any]) -> tuple[float, list[str], float, float]:
-    """Run deterministic arithmetic and HS-code sanity verification."""
-    items = context.get("line_items", [])
-    flags: list[str] = []
-    risk = 0.05
-    computed_sum = 0.0
-
-    for item in items:
-        expected = round(float(item["quantity"]) * float(item["unit_price_usd"]), 2)
-        declared = round(float(item["declared_total_usd"]), 2)
-        computed_sum += expected
-        if abs(expected - declared) > 1.0:
-            flags.append(
-                f"Line item '{item['description']}' math mismatch: "
-                f"{item['quantity']} x ${item['unit_price_usd']:.2f} = ${expected:,.2f}, "
-                f"but declared ${declared:,.2f}"
-            )
-            risk = max(risk, 0.78)
-
-        desc_l = item["description"].lower()
-        hs = str(item.get("hs_code", ""))
-        if "lithium" in desc_l and hs.startswith("3926"):
-            flags.append(
-                "HS Code misclassification: Lithium-ion batteries declared under 3926.90 (Plastic Articles)"
-            )
-            risk = max(risk, 0.92)
-
-    declared_case_total = float(
-        context.get("declared_value_usd") or context.get("claimed_amount_usd") or 0.0
-    )
-    if items and abs(computed_sum - declared_case_total) > 5.0:
-        flags.append(
-            f"Header total ${declared_case_total:,.2f} disagrees with computed line-item sum ${computed_sum:,.2f}"
-        )
-        risk = max(risk, 0.80)
-
-    return risk, flags, round(computed_sum, 2), round(declared_case_total, 2)
-
-
 class SomaBittsAdapter(SubnetAdapter):
     """SN114 (SOMA / Bitts.io): Context compression for multi-page packets and claim narratives."""
 
@@ -79,31 +40,7 @@ class SomaBittsAdapter(SubnetAdapter):
         return bool(settings.bitts_api_key)
 
     async def execute_live(self, context: dict[str, Any]) -> dict[str, Any]:
-        raise NotImplementedError("SN114 public REST endpoint not exposed; using deterministic compressor")
-
-    def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
-        raw_text = " ".join(
-            [
-                context.get("invoice_text", ""),
-                context.get("repair_invoice_text", ""),
-                context.get("claim_narrative", ""),
-            ]
-        ).strip()
-        original_chars = len(raw_text)
-        tokens_est = max(1, original_chars // 4)
-        compressed = raw_text[:480] + ("..." if original_chars > 480 else "")
-        ratio = round(len(compressed) / max(1, original_chars), 2) if original_chars else 1.0
-        return {
-            "confidence": 0.92,
-            "risk_signal": 0.05,
-            "summary": f"Compressed packet (~{tokens_est} tokens) preserving line items & clauses.",
-            "flags": [],
-            "findings": {
-                "original_chars": original_chars,
-                "compressed_chars": len(compressed),
-                "compression_ratio": ratio,
-            },
-        }
+        raise NotImplementedError("SN114 has no public endpoint yet")
 
 
 class SayGMAdapter(SubnetAdapter):
@@ -145,7 +82,7 @@ class SayGMAdapter(SubnetAdapter):
         ]
 
         instruction = (
-            "You are a forensic trade compliance and cargo insurance adjudicator operating inside a TEE. "
+            "You are a forensic trade compliance and cargo insurance adjudicator. "
             "Analyze the case data, attachment metadata, and any attached images for: "
             "(1) synthetic/edited document or damage photo anomalies, "
             "(2) wire-diversion / shell-company / offshore payment red flags, "
@@ -196,76 +133,22 @@ class SayGMAdapter(SubnetAdapter):
         return {
             "confidence": confidence,
             "risk_signal": round(risk_signal, 2),
-            "summary": str(parsed.get("summary", "SayGM Phala TEE forensic analysis completed.")),
+            "summary": str(parsed.get("summary", "SayGM analysis completed.")),
             "flags": [str(f) for f in parsed.get("flags", [])],
             "findings": {
-                "tee_enclave": "Phala-Intel-TDX",
+                "attestation_verified": False,
                 "model": model,
                 "vision_images_analyzed": len(image_parts),
             },
         }
 
-    def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
-        attachments = context.get("attachments", [])
-        text = " ".join(
-            [
-                context.get("invoice_text", ""),
-                context.get("repair_invoice_text", ""),
-                context.get("claim_narrative", ""),
-            ]
-        ).lower()
-
-        media_checks: list[dict[str, Any]] = []
-        flags: list[str] = []
-        max_risk = 0.06
-
-        if "urgent wire change" in text or "offshore" in text:
-            flags.append("TEE forensic scanner flagged sudden offshore wire-change instruction")
-            max_risk = max(max_risk, 0.88)
-
-        for att in attachments:
-            name = att.get("filename", "").lower()
-            hint = (att.get("text_content") or "").lower()
-            suspicious = (
-                "edited" in name
-                or "tamper" in hint
-                or "ai-" in hint
-                or "synthetic" in hint
-            )
-            score = 0.91 if suspicious else 0.07
-            max_risk = max(max_risk, score)
-            if suspicious:
-                flags.append(
-                    f"High generative/splice artifact score ({score:.2f}) on '{att.get('filename')}'"
-                )
-            media_checks.append(
-                {
-                    "filename": att.get("filename"),
-                    "role": att.get("role"),
-                    "synthetic_probability": score,
-                    "verdict": "LIKELY_MANIPULATED" if suspicious else "AUTHENTIC",
-                }
-            )
-
-        if not attachments:
-            flags.append("No visual/document attachments provided for forensic check")
-            max_risk = max(max_risk, 0.25)
-
-        return {
-            "confidence": 0.89,
-            "risk_signal": max_risk,
-            "summary": f"TEE forensic scan complete across {len(attachments)} attachment(s).",
-            "flags": flags,
-            "findings": {"tee_enclave": "Phala-Intel-TDX (fallback)", "media_checks": media_checks},
-        }
-
 
 class TargonAdapter(SubnetAdapter):
-    """SN4 (Targon): Confidential Compute enclave verification & PII boundary enforcement."""
+    """SN4 (Targon): Confidential compute availability check."""
 
     subnet_id = "SN4"
     subnet_name = "Targon"
-    role = "Confidential Compute Enclave & PII Guard"
+    role = "Confidential Compute Availability"
     requires_tee = True
     estimated_live_usd = 0.008
     web2_baseline_usd = 2.20
@@ -283,60 +166,13 @@ class TargonAdapter(SubnetAdapter):
             regions_resp = await client.get(f"{base}/region", headers=headers)
             regions_resp.raise_for_status()
 
-        orgs_data = orgs_resp.json().get("items", [])
-        regions = regions_resp.json()
-        region_names = [r.get("display_name") for r in regions if isinstance(r, dict)]
-        org_slug = orgs_data[0].get("slug") if orgs_data else "unknown"
-
-        text = (
-            context.get("invoice_text", "")
-            or context.get("repair_invoice_text", "")
-            or context.get("claim_narrative", "")
-        ).lower()
-        flags: list[str] = []
-        risk = 0.06
-        if "urgent wire change" in text or "offshore" in text:
-            flags.append("Confidential PII parser detected anomalous offshore wire-change clause")
-            risk = 0.85
-
+        regions = [r.get("display_name") for r in regions_resp.json() if isinstance(r, dict)]
         return {
-            "confidence": 0.94,
-            "risk_signal": risk,
-            "summary": (
-                f"Verified live Targon SN4 TEE regions ({', '.join(region_names)}) "
-                f"for org '{org_slug}'; PII stripped before OSINT."
-            ),
-            "flags": flags,
-            "findings": {
-                "tee_enforced": bool(context.get("enforce_tee", True)),
-                "org_slug": org_slug,
-                "active_regions": region_names,
-                "pii_redacted_before_osint": True,
-            },
-        }
-
-    def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
-        text = (
-            context.get("invoice_text", "")
-            or context.get("repair_invoice_text", "")
-            or context.get("claim_narrative", "")
-        ).lower()
-        flags: list[str] = []
-        risk = 0.08
-        if "urgent wire change" in text or "offshore" in text:
-            flags.append("TEE parser detected sudden offshore bank/wire change instruction")
-            risk = 0.86
-
-        return {
-            "confidence": 0.93,
-            "risk_signal": risk,
-            "summary": "Confidential TEE enclave boundary parsed sensitive fields with zero miner PII exposure.",
-            "flags": flags,
-            "findings": {
-                "tee_enforced": bool(context.get("enforce_tee", True)),
-                "enclave_profile": "Intel-TDX + NVIDIA-nvTrust (fallback)",
-                "pii_redacted_before_osint": True,
-            },
+            "confidence": 1.0,
+            "risk_signal": 0.0,
+            "summary": "Targon API is reachable. No case data was sent and no enclave was verified.",
+            "flags": [],
+            "findings": {"active_regions": regions, "attestation_verified": False},
         }
 
 
@@ -354,7 +190,6 @@ class ChutesAdapter(SubnetAdapter):
         return bool(settings.chutes_api_key)
 
     async def execute_live(self, context: dict[str, Any]) -> dict[str, Any]:
-        det_risk, det_flags, computed_sum, declared_total = _deterministic_line_item_audit(context)
         prompt = (
             "You are a trade compliance and cargo claim auditor. "
             "Inspect the JSON case data for line-item arithmetic errors, HS code mismatches "
@@ -378,32 +213,15 @@ class ChutesAdapter(SubnetAdapter):
             data = resp.json()
         content = data["choices"][0]["message"]["content"]
         parsed = _extract_json_object(content)
-        combined_flags = list(dict.fromkeys([*det_flags, *(str(f) for f in parsed.get("flags", []))]))
-        combined_risk = max(det_risk, float(parsed.get("risk_signal", 0.2)))
+        risk = max(0.0, min(1.0, float(parsed.get("risk_signal", 0.2))))
         return {
             "confidence": 0.94,
-            "risk_signal": round(min(1.0, combined_risk), 2),
+            "risk_signal": round(risk, 2),
             "summary": str(parsed.get("summary", "Chutes SN64 audit completed.")),
-            "flags": combined_flags,
+            "flags": [str(f) for f in parsed.get("flags", [])],
             "findings": {
                 "llm_model": "deepseek-ai/DeepSeek-V4.1-Flash-1214-TEE",
-                "computed_line_sum_usd": computed_sum,
-                "declared_total_usd": declared_total,
-            },
-        }
-
-    def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
-        risk, flags, computed_sum, declared_case_total = _deterministic_line_item_audit(context)
-        items = context.get("line_items", [])
-        return {
-            "confidence": 0.95,
-            "risk_signal": risk,
-            "summary": f"Audited {len(items)} line item(s); computed sum ${computed_sum:,.2f} vs declared ${declared_case_total:,.2f}.",
-            "flags": flags,
-            "findings": {
-                "line_items_audited": len(items),
-                "computed_line_sum_usd": computed_sum,
-                "declared_total_usd": declared_case_total,
+                "attestation_verified": False,
             },
         }
 
@@ -459,21 +277,6 @@ class DesearchAdapter(SubnetAdapter):
             "summary": f"Queried live Desearch SN22 web index ({len(items)} result(s) retrieved).",
             "flags": flags,
             "findings": {"minimized_query": query_ctx, "query_string": q, "sample_snippets": snippets[:3]},
-        }
-
-    def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
-        query_ctx = minimize_for_osint(context)
-        flags: list[str] = []
-        risk = 0.08
-
-        summary = "Entity footprint and physical transit records align with public registry/port logs."
-
-        return {
-            "confidence": 0.88,
-            "risk_signal": risk,
-            "summary": summary,
-            "flags": flags,
-            "findings": {"minimized_query": query_ctx},
         }
 
 
@@ -557,19 +360,6 @@ class DataUniverseAdapter(SubnetAdapter):
             },
         }
 
-    def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
-        query_ctx = minimize_for_osint(context)
-        flags: list[str] = []
-        risk = 0.07
-
-        return {
-            "confidence": 0.84,
-            "risk_signal": risk,
-            "summary": "Scanned historical social/trade channels for counterfeit, non-delivery, or shell-vendor reports.",
-            "flags": flags,
-            "findings": {"minimized_query": query_ctx, "channels": ["X", "Reddit", "TradeForums"]},
-        }
-
 
 class BlockmachineAdapter(SubnetAdapter):
     """SN19 (Blockmachine): Keyless decentralized Bittensor Finney JSON-RPC state anchor."""
@@ -611,15 +401,6 @@ class BlockmachineAdapter(SubnetAdapter):
             },
         }
 
-    def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
-        return {
-            "confidence": 0.70,
-            "risk_signal": 0.0,
-            "summary": "Finney RPC anchor unavailable; dossier sealed with local UTC timestamp only.",
-            "flags": [],
-            "findings": {"chain": "offline"},
-        }
-
 
 class AlphaRidgeAdapter(SubnetAdapter):
     """SN45 (AlphaRidge): Real-time trade, port congestion & commodity disruption signals."""
@@ -635,17 +416,4 @@ class AlphaRidgeAdapter(SubnetAdapter):
         return bool(settings.alpharidge_api_key)
 
     async def execute_live(self, context: dict[str, Any]) -> dict[str, Any]:
-        raise NotImplementedError("SN45 live AlphaRidge endpoint pending key provisioning")
-
-    def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
-        query_ctx = minimize_for_osint(context)
-        flags: list[str] = []
-        risk = 0.10
-
-        return {
-            "confidence": 0.86,
-            "risk_signal": risk,
-            "summary": "Evaluated global port, weather, and maritime disruption feeds for declared dates.",
-            "flags": flags,
-            "findings": {"minimized_query": query_ctx},
-        }
+        raise NotImplementedError("SN45 has no live integration yet")

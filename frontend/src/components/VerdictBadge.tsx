@@ -52,11 +52,11 @@ export function ModeBadge({ mode, status }: { mode: ExecutionMode; status?: stri
   }
   return (
     <span
-      title={status === "degraded" ? "Live upstream degraded; deterministic fallback active" : "Deterministic fallback"}
+      title={status === "degraded" ? "This subnet failed to answer, so its check was not done" : "This subnet was not called, so its check was not done"}
       className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#FFFBEB] text-[#B45309] border border-[#FDE68A]"
     >
       <span className="h-1.5 w-1.5 rounded-full bg-[#D97706]" />
-      {status === "degraded" ? "FALLBACK" : "LOCAL"}
+      {status === "degraded" ? "FAILED" : "NOT RUN"}
     </span>
   );
 }

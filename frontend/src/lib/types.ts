@@ -41,7 +41,6 @@ export interface ShipmentAuditInput {
   invoice_text?: string;
   line_items: LineItemInput[];
   attachments: AttachmentInput[];
-  enforce_tee: boolean;
   encrypt_vault: boolean;
 }
 
@@ -58,7 +57,6 @@ export interface ClaimAuditInput {
   repair_invoice_text?: string;
   line_items: LineItemInput[];
   attachments: AttachmentInput[];
-  enforce_tee: boolean;
   encrypt_vault: boolean;
 }
 
@@ -133,6 +131,7 @@ export interface ThemisDossier {
   telemetry: CostTelemetry;
   bittensor_anchor?: BittensorAnchor;
   subnet_trace: SubnetResult[];
+  local_checks?: { risk_signal: number; flags: string[]; line_items_checked: number };
   artifact_forensics?: {
     files_inspected: number;
     duplicate_matches: Array<{
@@ -145,7 +144,7 @@ export interface ThemisDossier {
     file_reports: Array<Record<string, unknown>>;
   };
   privacy_controls: {
-    tee_enforced: boolean;
+    tee_attestation_verified?: boolean;
     osint_pii_minimized: boolean;
     vault_encrypted: boolean;
     vault_kem: string | null;

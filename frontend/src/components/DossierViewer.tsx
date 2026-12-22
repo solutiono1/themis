@@ -176,7 +176,7 @@ export function DossierViewer({ caseId }: { caseId: string }) {
             </div>
           </div>
           <div className="rounded-lg bg-[#F8F7F4] border border-[#E5E3DD] p-3.5">
-            <div className="font-mono text-[10px] text-[#8C8980]">BITTENSOR SAVINGS</div>
+            <div className="font-mono text-[10px] text-[#8C8980]">EST. SAVINGS</div>
             <div className="text-lg font-mono font-semibold text-[#15803D] mt-0.5 tabular-nums">
               {dossier.telemetry.savings_pct}% (${dossier.telemetry.savings_usd.toFixed(2)})
             </div>
@@ -241,7 +241,7 @@ export function DossierViewer({ caseId }: { caseId: string }) {
             </h2>
             {dossier.flags.length === 0 ? (
               <p className="text-sm text-[#15803D]">
-                No risk flags raised across any Bittensor subnet or local forensic check.
+                No risk flags were raised by the checks that ran.
               </p>
             ) : (
               <div className="space-y-2">

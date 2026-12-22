@@ -1,11 +1,9 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Lock, AlertTriangle } from "lucide-react";
+import { AlertTriangle, ChevronDown, ChevronRight } from "lucide-react";
 import type { SubnetResult } from "@/lib/types";
 import { ModeBadge } from "./VerdictBadge";
-
-const TEE_SUBNETS = new Set(["SN114", "SN28", "SN4", "SN64"]);
 
 export function SubnetTraceGrid({ trace }: { trace: SubnetResult[] }) {
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -17,7 +15,6 @@ export function SubnetTraceGrid({ trace }: { trace: SubnetResult[] }) {
         const riskPct = Math.round(item.risk_signal * 100);
         const barColor =
           riskPct >= 70 ? "bg-[#DC2626]" : riskPct >= 35 ? "bg-[#D97706]" : "bg-[#16A34A]";
-        const isTee = TEE_SUBNETS.has(item.subnet_id);
 
         return (
           <div
@@ -33,12 +30,6 @@ export function SubnetTraceGrid({ trace }: { trace: SubnetResult[] }) {
                   <span className="text-sm font-semibold text-[#141413]">
                     {item.subnet_name}
                   </span>
-                  {isTee && (
-                    <span className="inline-flex items-center gap-1 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[#F5F4F1] text-[#3D3B37] border border-[#E5E3DD]">
-                      <Lock className="h-2.5 w-2.5 text-[#9A5B1A]" />
-                      TEE
-                    </span>
-                  )}
                 </div>
                 <p className="text-xs text-[#66645E] mt-1">{item.role}</p>
               </div>
@@ -63,7 +54,7 @@ export function SubnetTraceGrid({ trace }: { trace: SubnetResult[] }) {
 
             <div className="space-y-1.5 pt-1">
               <div className="flex items-center justify-between text-[11px] font-mono text-[#66645E] tabular-nums">
-                <span>Risk: {riskPct}/100</span>
+                <span>{item.mode === "fallback" ? "Risk: not checked" : `Risk: ${riskPct}/100`}</span>
                 <span>
                   {item.latency_ms}ms · ${item.estimated_usd_cost.toFixed(3)} (vs $
                   {item.web2_baseline_usd_cost.toFixed(2)})
@@ -72,7 +63,7 @@ export function SubnetTraceGrid({ trace }: { trace: SubnetResult[] }) {
               <div className="h-1.5 w-full rounded-full bg-[#ECEAE4] overflow-hidden">
                 <div
                   className={`h-full rounded-full ${barColor} transition-all`}
-                  style={{ width: `${Math.max(4, riskPct)}%` }}
+                  style={{ width: item.mode === "fallback" ? "0%" : `${Math.max(4, riskPct)}%` }}
                 />
               </div>
             </div>

@@ -56,7 +56,6 @@ class ShipmentAuditInput(BaseModel):
     invoice_text: str = ""
     line_items: list[LineItemInput] = Field(default_factory=list)
     attachments: list[AttachmentInput] = Field(default_factory=list)
-    enforce_tee: bool = True
     encrypt_vault: bool = True
 
 
@@ -75,7 +74,6 @@ class ClaimAuditInput(BaseModel):
     repair_invoice_text: str = ""
     line_items: list[LineItemInput] = Field(default_factory=list)
     attachments: list[AttachmentInput] = Field(default_factory=list)
-    enforce_tee: bool = True
     encrypt_vault: bool = True
 
 

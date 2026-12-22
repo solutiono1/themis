@@ -10,7 +10,6 @@ import {
   Download,
   ExternalLink,
   ShieldCheck,
-  Lock,
   Trash2,
   Loader2,
   Blocks,
@@ -62,7 +61,6 @@ const DEFAULT_SHIPMENT: ShipmentAuditInput = {
     },
   ],
   attachments: [],
-  enforce_tee: true,
   encrypt_vault: true,
 };
 
@@ -98,7 +96,6 @@ const DEFAULT_CLAIM: ClaimAuditInput = {
     },
   ],
   attachments: [],
-  enforce_tee: true,
   encrypt_vault: true,
 };
 
@@ -398,7 +395,7 @@ export function WorkbenchClient() {
             <h2 className="font-mono text-[11px] font-semibold uppercase tracking-wider text-[#141413]">
               {workflow === "shipment_audit" ? "Pre-Shipment Intake" : "Cargo Claim Intake"}
             </h2>
-            <span className="font-mono text-[10px] text-[#8C8980]">TEE PII-Protected</span>
+            <span className="font-mono text-[10px] text-[#8C8980]">Private fields go to the vault</span>
           </div>
 
           {workflow === "shipment_audit" ? (
@@ -674,21 +671,7 @@ export function WorkbenchClient() {
           </div>
 
           {/* Security Controls & Form Consent */}
-          <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-[#E5E3DD]">
-            <label className="flex items-center gap-2 text-xs text-[#3D3B37] bg-[#F8F7F4] border border-[#E5E3DD] rounded-md px-3 py-2 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={workflow === "shipment_audit" ? shipment.enforce_tee : claim.enforce_tee}
-                onChange={(e) =>
-                  workflow === "shipment_audit"
-                    ? setShipment({ ...shipment, enforce_tee: e.target.checked })
-                    : setClaim({ ...claim, enforce_tee: e.target.checked })
-                }
-                className="accent-[#141413]"
-              />
-              <Lock className="h-3.5 w-3.5 text-[#9A5B1A]" />
-              <span>Enforce TEE</span>
-            </label>
+          <div className="pt-2 border-t border-[#E5E3DD]">
             <label className="flex items-center gap-2 text-xs text-[#3D3B37] bg-[#F8F7F4] border border-[#E5E3DD] rounded-md px-3 py-2 cursor-pointer">
               <input
                 type="checkbox"
@@ -753,7 +736,7 @@ export function WorkbenchClient() {
                     {runningLabel || "Orchestrating Bittensor Subnets..."}
                   </h3>
                   <p className="text-xs text-[#66645E]">
-                    Running PDF/EXIF/dHash forensics, TEE enclaves, live OSINT, and Finney RPC.
+                    Running local file checks and any configured live subnets.
                   </p>
                 </div>
               </div>
@@ -838,7 +821,7 @@ export function WorkbenchClient() {
                     </div>
                   </div>
                   <div className="rounded-lg bg-[#F8F7F4] border border-[#E5E3DD] p-3">
-                    <div className="font-mono text-[10px] text-[#8C8980]">COMPUTE SAVINGS</div>
+                    <div className="font-mono text-[10px] text-[#8C8980]">EST. SAVINGS</div>
                     <div className="text-base font-mono font-semibold text-[#141413] tabular-nums mt-0.5">
                       {dossier.telemetry.savings_pct}%
                     </div>

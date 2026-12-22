@@ -100,7 +100,7 @@ export function downloadExecutivePdfCertificate(data: AuditResponse): void {
   doc.line(margin, y + 2, pageW - margin, y + 2);
   y += 7;
 
-  const flags = dossier.flags.length > 0 ? dossier.flags.slice(0, 8) : ["No material fraud or compliance flags triggered."];
+  const flags = dossier.flags.length > 0 ? dossier.flags.slice(0, 8) : ["No flags were raised by the checks that ran."];
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(61, 59, 55);
