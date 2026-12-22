@@ -57,7 +57,7 @@ def test_demos_and_all_8_subnets_end_to_end(tmp_path: Path, monkeypatch) -> None
         assert len(dossier["subnet_trace"]) == 8
         subnet_ids = {s["subnet_id"] for s in dossier["subnet_trace"]}
         assert subnet_ids == {"SN114", "SN28", "SN4", "SN64", "SN22", "SN13", "SN19", "SN45"}
-        assert all(s["mode"] == "fallback" for s in dossier["subnet_trace"])
+        assert all(s["mode"] in {"fallback", "simulated"} for s in dossier["subnet_trace"])
         assert dossier["telemetry"]["web2_baseline_usd"] > dossier["telemetry"]["themis_subnet_usd"]
         assert vault is not None and vault["kem_algorithm"] == "ML-KEM-768"
 

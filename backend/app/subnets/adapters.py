@@ -207,7 +207,6 @@ class SayGMAdapter(SubnetAdapter):
 
     def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
         attachments = context.get("attachments", [])
-        scenario = context.get("demo_scenario") or ""
         text = " ".join(
             [
                 context.get("invoice_text", ""),
@@ -232,7 +231,6 @@ class SayGMAdapter(SubnetAdapter):
                 or "tamper" in hint
                 or "ai-" in hint
                 or "synthetic" in hint
-                or scenario in {"forged_bol_shell_supplier", "ai_hail_damage_claim"}
             )
             score = 0.91 if suspicious else 0.07
             max_risk = max(max_risk, score)
@@ -465,24 +463,10 @@ class DesearchAdapter(SubnetAdapter):
 
     def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
         query_ctx = minimize_for_osint(context)
-        scenario = context.get("demo_scenario") or ""
         flags: list[str] = []
         risk = 0.08
 
-        if scenario == "forged_bol_shell_supplier":
-            flags.append(
-                f"Domain '{query_ctx['entity_domain']}' registered < 21 days ago with no verified registry match"
-            )
-            risk = 0.88
-            summary = "Supplier domain lacks registry history and exhibits disposable payment-domain signals."
-        elif scenario == "ai_hail_damage_claim":
-            flags.append(
-                f"No NOAA hail or flash-flood incident recorded at {query_ctx['location']} on {query_ctx['date']}"
-            )
-            risk = 0.90
-            summary = "Physical incident check contradicts claimed severe hailstorm & flood at declared terminal/date."
-        else:
-            summary = "Entity footprint and physical transit records align with public registry/port logs."
+        summary = "Entity footprint and physical transit records align with public registry/port logs."
 
         return {
             "confidence": 0.88,
@@ -555,16 +539,6 @@ class DataUniverseAdapter(SubnetAdapter):
         if any(term in joined for term in ("scam", "fraud", "counterfeit", "sanction", "fake")):
             flags.append("SN13 Data Universe live social sweep detected fraud/counterfeit chatter")
             risk = 0.78
-        elif context.get("demo_scenario") == "forged_bol_shell_supplier":
-            flags.append("Zero legitimate social/trade footprint found for declared offshore trading entity")
-            risk = 0.76
-        elif context.get("demo_scenario") == "ai_hail_damage_claim" and not any(
-            term in joined for term in ("hail", "flood", "storm")
-        ):
-            flags.append(
-                f"Live SN13 X feed ({len(posts)} posts) shows normal port activity with zero storm/hail reports"
-            )
-            risk = 0.72
 
         return {
             "confidence": 0.88,
@@ -585,16 +559,8 @@ class DataUniverseAdapter(SubnetAdapter):
 
     def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
         query_ctx = minimize_for_osint(context)
-        scenario = context.get("demo_scenario") or ""
         flags: list[str] = []
         risk = 0.07
-
-        if scenario == "forged_bol_shell_supplier":
-            flags.append("Multiple freight-fraud warnings linked to shell trading entity name on B2B forums/X")
-            risk = 0.82
-        elif scenario == "ai_hail_damage_claim":
-            flags.append("Repair vendor 'QuickFix Marine' shows zero prior operational history across social/trade feeds")
-            risk = 0.72
 
         return {
             "confidence": 0.84,
@@ -673,16 +639,8 @@ class AlphaRidgeAdapter(SubnetAdapter):
 
     def execute_fallback(self, context: dict[str, Any]) -> dict[str, Any]:
         query_ctx = minimize_for_osint(context)
-        scenario = context.get("demo_scenario") or ""
         flags: list[str] = []
         risk = 0.10
-
-        if scenario == "forged_bol_shell_supplier":
-            flags.append("Elevated transshipment & sanctions-evasion alert on declared corridor")
-            risk = 0.65
-        elif scenario == "ai_hail_damage_claim":
-            flags.append("Port of Long Beach operating normally on 2026-12-08; no weather closure reported")
-            risk = 0.74
 
         return {
             "confidence": 0.86,

@@ -29,7 +29,9 @@ export function downloadExecutivePdfCertificate(data: AuditResponse): void {
   doc.setFont("helvetica", "normal");
   doc.setFontSize(8.5);
   doc.setTextColor(198, 123, 40);
-  doc.text("POST-QUANTUM FORENSIC AUDIT CERTIFICATE", margin, 18.5);
+  doc.text(dossier.is_demo
+      ? "DEMO ONLY - NOT A REAL AUDIT"
+      : "POST-QUANTUM FORENSIC AUDIT CERTIFICATE", margin, 18.5);
 
   doc.setTextColor(210, 208, 200);
   doc.setFont("courier", "normal");
@@ -142,7 +144,7 @@ export function downloadExecutivePdfCertificate(data: AuditResponse): void {
   doc.setFont("courier", "normal");
   doc.setFontSize(7.5);
   for (const sub of dossier.subnet_trace.slice(0, 8)) {
-    const modeTag = sub.mode.toUpperCase().padEnd(8, " ");
+    const modeTag = sub.mode.toUpperCase().padEnd(9, " ");
     const line = `${sub.subnet_id.padEnd(6, " ")} ${sub.subnet_name.slice(0, 18).padEnd(19, " ")} [${modeTag}] Risk ${String(Math.round(sub.risk_signal * 100)).padStart(3, " ")}/100  ${sub.latency_ms}ms`;
     doc.setTextColor(sub.mode === "live" ? 22 : 102, sub.mode === "live" ? 130 : 100, sub.mode === "live" ? 64 : 94);
     doc.text(line, margin + 2, y);

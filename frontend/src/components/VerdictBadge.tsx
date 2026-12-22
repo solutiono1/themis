@@ -39,6 +39,17 @@ export function ModeBadge({ mode, status }: { mode: ExecutionMode; status?: stri
       </span>
     );
   }
+  if (mode === "simulated") {
+    return (
+      <span
+        title="Scripted result for this demo. No subnet was called."
+        className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#F5F4F1] text-[#66645E] border border-[#D8D5CD]"
+      >
+        <span className="h-1.5 w-1.5 rounded-full bg-[#8C8980]" />
+        SIMULATED
+      </span>
+    );
+  }
   return (
     <span
       title={status === "degraded" ? "Live upstream degraded; deterministic fallback active" : "Deterministic fallback"}

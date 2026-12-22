@@ -1,6 +1,6 @@
 export type WorkflowType = "shipment_audit" | "claim_audit";
 export type VerdictType = "APPROVE" | "HOLD_FOR_REVIEW" | "ESCALATE_SIU" | "REJECT";
-export type ExecutionMode = "live" | "fallback";
+export type ExecutionMode = "live" | "fallback" | "simulated";
 export type SubnetStatus = "ok" | "degraded" | "skipped";
 export type AttachmentRole =
   | "invoice"
@@ -43,7 +43,6 @@ export interface ShipmentAuditInput {
   attachments: AttachmentInput[];
   enforce_tee: boolean;
   encrypt_vault: boolean;
-  demo_scenario?: string | null;
 }
 
 export interface ClaimAuditInput {
@@ -61,7 +60,6 @@ export interface ClaimAuditInput {
   attachments: AttachmentInput[];
   enforce_tee: boolean;
   encrypt_vault: boolean;
-  demo_scenario?: string | null;
 }
 
 export interface DemoScenario {
@@ -97,6 +95,7 @@ export interface CostTelemetry {
   total_latency_ms: number;
   live_subnets_count: number;
   fallback_subnets_count: number;
+  simulated_subnets_count?: number;
 }
 
 export interface BittensorAnchor {
@@ -122,6 +121,7 @@ export interface ThemisDossier {
   schema_version: string;
   case_id: string;
   case_ref: string;
+  is_demo?: boolean;
   workflow: WorkflowType;
   title: string;
   created_at: string;
