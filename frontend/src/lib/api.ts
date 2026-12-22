@@ -58,8 +58,15 @@ async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
-      const err = (await res.json()) as { detail?: string };
-      if (err?.detail) detail = err.detail;
+      const err = (await res.json()) as {
+        detail?: string | { loc?: (string | number)[]; msg?: string }[];
+      };
+      if (typeof err?.detail === "string") {
+        detail = err.detail;
+      } else if (err?.detail?.length) {
+        const [first] = err.detail;
+        detail = `${first.loc?.slice(1).join(".") ?? "Input"}: ${first.msg ?? "invalid"}`;
+      }
     } catch {
       // ignore non-JSON error body
     }

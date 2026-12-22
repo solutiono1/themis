@@ -163,7 +163,7 @@ class ThemisOrchestrator:
         demo_id: str | None = None,
     ) -> dict[str, Any]:
         """Execute Workflow 1 (Pre-Shipment & Customs Gate) and persist PQ-sealed dossier."""
-        validated_atts = validate_attachments(payload.attachments)
+        validated_atts = await asyncio.to_thread(validate_attachments, payload.attachments)
         ctx = payload.model_copy(update={"attachments": validated_atts}).model_dump()
         ctx["workflow"] = "shipment_audit"
         title = f"{payload.supplier_name} ({payload.origin_port} -> {payload.destination_port})"
@@ -185,7 +185,7 @@ class ThemisOrchestrator:
         demo_id: str | None = None,
     ) -> dict[str, Any]:
         """Execute Workflow 2 (Cargo & Damage Claim Gate) and persist PQ-sealed dossier."""
-        validated_atts = validate_attachments(payload.attachments)
+        validated_atts = await asyncio.to_thread(validate_attachments, payload.attachments)
         ctx = payload.model_copy(update={"attachments": validated_atts}).model_dump()
         ctx["workflow"] = "claim_audit"
         title = f"Cargo claim at {payload.incident_location} ({payload.incident_date})"
@@ -225,7 +225,8 @@ class ThemisOrchestrator:
         started = time.perf_counter()
 
         # Step 0: Deterministic local artifact forensics (PDF extraction, EXIF/C2PA, dHash duplicate graph)
-        forensics = analyze_case_attachments(
+        forensics = await asyncio.to_thread(
+            analyze_case_attachments,
             context.get("attachments", []),
             find_duplicates_fn=lambda sha256, dhash: self.store.find_duplicate_media(
                 sha256=sha256, dhash=dhash, workspace_id=workspace_id
@@ -315,8 +316,8 @@ class ThemisOrchestrator:
                 },
                 sort_keys=True,
             ).encode("utf-8")
-            vault_envelope = self.pqc.seal_vault_payload(
-                sensitive_blob, aad=case_id.encode("utf-8")
+            vault_envelope = await asyncio.to_thread(
+                self.pqc.seal_vault_payload, sensitive_blob, aad=case_id.encode("utf-8")
             )
 
         redact = build_redactor(
@@ -368,13 +369,15 @@ class ThemisOrchestrator:
             },
         }
 
-        signed_dossier = self.pqc.sign_dossier(unsigned_dossier)
-        self.store.save_case(
+        signed_dossier = await asyncio.to_thread(self.pqc.sign_dossier, unsigned_dossier)
+        await asyncio.to_thread(
+            self.store.save_case,
             signed_dossier,
             vault_envelope=vault_envelope,
             workspace_id=workspace_id,
         )
-        self.store.record_media_hashes(
+        await asyncio.to_thread(
+            self.store.record_media_hashes,
             case_id=case_id,
             media_records=forensics["media_to_record"],
             created_at=created_at,

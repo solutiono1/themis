@@ -27,6 +27,9 @@ AI_AND_EDITOR_SIGNATURES = (
     "flux.1",
 )
 
+# A small file can expand to gigabytes of pixels, so check the size before decoding
+MAX_IMAGE_PIXELS = 50_000_000
+
 C2PA_MARKERS = (b"c2pa", b"jumb", b"c2ma", b"urn:c2pa")
 
 SUSPICIOUS_PDF_PRODUCERS = (
@@ -125,6 +128,8 @@ def inspect_image_bytes(raw: bytes, filename: str) -> dict[str, Any]:
         with Image.open(io.BytesIO(raw)) as img:
             width, height = img.size
             fmt = str(img.format or "")
+            if width * height > MAX_IMAGE_PIXELS:
+                raise Image.DecompressionBombError("too many pixels")
             dhash = compute_dhash(img)
 
             # Collect PNG text chunks / info metadata

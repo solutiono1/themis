@@ -19,6 +19,11 @@ class Settings(BaseSettings):
 
     cors_origin_regex: str = r"https://themis-[a-z0-9-]+\.vercel\.app"
 
+    # Abuse limits. The hourly total caps what the live subnet keys can spend.
+    themis_requests_per_minute: int = 120
+    themis_audits_per_minute: int = 10
+    themis_total_audits_per_hour: int = 300
+
     # Supabase Auth: used to check access tokens from signed-in users
     supabase_url: str = ""
     supabase_publishable_key: str = ""
