@@ -115,7 +115,7 @@ python -m app.mcp_server
 
 ## Try it in two minutes
 
-Requires Python 3.11+ and Node.js 20+. Runs locally with zero API keys (deterministic fallback mode + local SQLite), or connects live to Bittensor subnets and Supabase/Neon Postgres via `backend/.env`.
+Requires Python 3.12+ and Node.js 22+. Runs locally with zero API keys (deterministic fallback mode + local SQLite), or connects live to Bittensor subnets and Supabase/Neon Postgres via `backend/.env`.
 
 ### 1. Start the FastAPI backend
 
@@ -124,8 +124,8 @@ cd backend
 python -m venv .venv
 # Windows PowerShell: .\.venv\Scripts\Activate.ps1
 # macOS / Linux:      source .venv/bin/activate
-python -m pip install -r requirements.txt
-npm install
+python -m pip install -r requirements-dev.txt
+npm ci
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8010
 ```
 
@@ -140,7 +140,7 @@ python -m pytest -q
 
 ```bash
 cd frontend
-npm install
+npm ci
 # Set NEXT_PUBLIC_THEMIS_API_URL=http://127.0.0.1:8010 in frontend/.env.local
 npm run dev -- --port 3001
 ```
@@ -168,7 +168,7 @@ Open `http://localhost:3001` (or the hosted app at [themis-bice.vercel.app](http
 ```text
 themis/
 ├── backend/
-│   ├── Dockerfile                 # Python 3.12 + Node 20 LTS production container (Railway)
+│   ├── Dockerfile                 # Python 3.12 + Node 22 LTS production container (Railway)
 │   ├── railway.json               # Railway healthcheck & restart policy
 │   ├── app/
 │   │   ├── main.py                # FastAPI routes (audit, batch-csv, cases, delete, verify, x402)

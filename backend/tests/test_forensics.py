@@ -209,3 +209,9 @@ def test_the_same_blank_file_is_still_an_exact_match(tmp_path: Path) -> None:
     store = CaseStore(db_path=tmp_path / "t.db")
     blank = _encoded(Image.new("RGB", (40, 30), "white"))
     assert _matches(store, blank, blank)[0]["match_type"] == "exact_sha256"
+
+
+def test_only_accepted_image_formats_are_decoded() -> None:
+    """A TIFF renamed to .png must not reach Pillow's many less-used decoders."""
+    report = inspect_image_bytes(_encoded(_make_sample_image(), "TIFF"), "photo.png")
+    assert report["dhash"] == "" and report["risk_signal"] >= 0.35

@@ -139,7 +139,7 @@ def inspect_image_bytes(raw: bytes, filename: str) -> dict[str, Any]:
     searchable_meta_parts: list[str] = []
 
     try:
-        with Image.open(io.BytesIO(raw)) as img:
+        with Image.open(io.BytesIO(raw), formats=("PNG", "JPEG", "WEBP")) as img:
             width, height = img.size
             fmt = str(img.format or "")
             if width * height > MAX_IMAGE_PIXELS:
