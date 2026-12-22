@@ -85,7 +85,7 @@ def test_cross_case_perceptual_duplicate_photo_fraud(tmp_path: Path, monkeypatch
     monkeypatch.setattr(main_mod, "_pqc_service", pqc)
     monkeypatch.setattr(main_mod, "_case_store", store)
     monkeypatch.setattr(main_mod, "_orchestrator", orch)
-    client = TestClient(app)
+    client = TestClient(app, headers={"X-Themis-Workspace": "ws_test_guest_workspace"})
 
     img = _make_sample_image(seed=7)
     buf1 = io.BytesIO()

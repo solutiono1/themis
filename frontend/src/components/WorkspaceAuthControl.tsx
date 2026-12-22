@@ -3,7 +3,6 @@
 import { useEffect, useState } from "react";
 import { LogIn, LogOut, UserCheck, X, Loader2 } from "lucide-react";
 import { getSupabaseClient, isSupabaseAuthConfigured } from "@/lib/supabase";
-import { setAuthUserWorkspace } from "@/lib/api";
 
 export function WorkspaceAuthControl() {
   const [userEmail, setUserEmail] = useState<string | null>(null);
@@ -26,14 +25,12 @@ export function WorkspaceAuthControl() {
       if (!active) return;
       const user = data.session?.user ?? null;
       setUserEmail(user?.email ?? null);
-      setAuthUserWorkspace(user?.id ?? null);
     });
 
     const { data: sub } = sb.auth.onAuthStateChange((_event, session) => {
       if (!active) return;
       const user = session?.user ?? null;
       setUserEmail(user?.email ?? null);
-      setAuthUserWorkspace(user?.id ?? null);
     });
 
     return () => {
@@ -52,12 +49,11 @@ export function WorkspaceAuthControl() {
 
     try {
       if (mode === "signin") {
-        const { data, error: signInErr } = await sb.auth.signInWithPassword({
+        const { error: signInErr } = await sb.auth.signInWithPassword({
           email: email.trim(),
           password,
         });
         if (signInErr) throw signInErr;
-        setAuthUserWorkspace(data.user?.id ?? null);
         setModalOpen(false);
         setPassword("");
       } else {
@@ -67,7 +63,6 @@ export function WorkspaceAuthControl() {
         });
         if (signUpErr) throw signUpErr;
         if (data.session?.user) {
-          setAuthUserWorkspace(data.session.user.id);
           setModalOpen(false);
           setPassword("");
         } else {
@@ -85,7 +80,6 @@ export function WorkspaceAuthControl() {
     const sb = getSupabaseClient();
     if (!sb) return;
     await sb.auth.signOut();
-    setAuthUserWorkspace(null);
     setUserEmail(null);
   }
 

@@ -18,7 +18,7 @@ def test_batch_csv_manifest_screening() -> None:
     res = client.post(
         "/api/v1/audit/batch-csv",
         json={"csv_text": csv_payload},
-        headers={"X-Themis-Workspace": "ws_batch_test"},
+        headers={"X-Themis-Workspace": "ws_batch_test_workspace"},
     )
     assert res.status_code == 200
     body = res.json()

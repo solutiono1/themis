@@ -1,3 +1,4 @@
+import { getSupabaseClient } from "./supabase";
 import type {
   AuditResponse,
   CaseSummary,
@@ -12,50 +13,44 @@ export const API_BASE =
   process.env.NEXT_PUBLIC_THEMIS_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
 
 const WORKSPACE_STORAGE_KEY = "themis_workspace_id";
-const AUTH_WORKSPACE_KEY = "themis_auth_workspace_id";
+const GUEST_WORKSPACE = /^ws_[A-Za-z0-9_-]{16,61}$/;
 
-export function setAuthUserWorkspace(userId: string | null): void {
-  if (typeof window === "undefined") return;
+/** Used only when browser storage is blocked, so the guest keeps one workspace per page load. */
+let memoryWorkspaceId: string | null = null;
+
+function newGuestWorkspaceId(): string {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  return `ws_${Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function getGuestWorkspaceId(): string {
   try {
-    if (userId) {
-      const compact = userId.replace(/[^A-Za-z0-9]/g, "").slice(0, 28);
-      window.localStorage.setItem(AUTH_WORKSPACE_KEY, `usr_${compact}`);
-    } else {
-      window.localStorage.removeItem(AUTH_WORKSPACE_KEY);
-    }
+    const existing = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
+    if (existing && GUEST_WORKSPACE.test(existing)) return existing;
+    const created = newGuestWorkspaceId();
+    window.localStorage.setItem(WORKSPACE_STORAGE_KEY, created);
+    return created;
   } catch {
-    // ignore storage errors
+    memoryWorkspaceId ??= newGuestWorkspaceId();
+    return memoryWorkspaceId;
   }
 }
 
-export function getWorkspaceId(): string {
-  if (typeof window === "undefined") return "default";
-  try {
-    const authWs = window.localStorage.getItem(AUTH_WORKSPACE_KEY);
-    if (authWs) return authWs;
-
-    let existing = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
-    if (!existing) {
-      const rand =
-        typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
-          ? crypto.randomUUID().replace(/-/g, "").slice(0, 16)
-          : Math.random().toString(36).slice(2, 14);
-      existing = `ws_${rand}`;
-      window.localStorage.setItem(WORKSPACE_STORAGE_KEY, existing);
-    }
-    return existing;
-  } catch {
-    return "default";
-  }
+/** Signed-in users prove who they are with their access token; guests send their random ID. */
+async function workspaceHeaders(): Promise<Record<string, string>> {
+  const session = (await getSupabaseClient()?.auth.getSession())?.data.session;
+  return session
+    ? { Authorization: `Bearer ${session.access_token}` }
+    : { "X-Themis-Workspace": getGuestWorkspaceId() };
 }
 
 async function requestJson<T>(path: string, init?: RequestInit): Promise<T> {
-  const workspaceId = getWorkspaceId();
+  const identity = await workspaceHeaders();
   const res = await fetch(`${API_BASE}${path}`, {
     ...init,
     headers: {
       "Content-Type": "application/json",
-      "X-Themis-Workspace": workspaceId,
+      ...identity,
       ...(init?.headers ?? {}),
     },
     cache: "no-store",

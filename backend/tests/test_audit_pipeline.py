@@ -35,7 +35,7 @@ def _make_isolated_client(tmp_path: Path, monkeypatch) -> TestClient:
     monkeypatch.setattr(main_mod, "_pqc_service", pqc)
     monkeypatch.setattr(main_mod, "_case_store", store)
     monkeypatch.setattr(main_mod, "_orchestrator", orch)
-    return TestClient(app)
+    return TestClient(app, headers={"X-Themis-Workspace": "ws_test_guest_workspace"})
 
 
 def test_demos_and_all_8_subnets_end_to_end(tmp_path: Path, monkeypatch) -> None:
