@@ -5,6 +5,10 @@ from __future__ import annotations
 from typing import Any, Literal
 from pydantic import BaseModel, Field
 
+MAX_TEXT = 100_000
+MAX_ATTACHMENTS = 8
+MAX_LINE_ITEMS = 500
+
 WorkflowType = Literal["shipment_audit", "claim_audit"]
 VerdictType = Literal["APPROVE", "HOLD_FOR_REVIEW", "ESCALATE_SIU", "REJECT"]
 ExecutionMode = Literal["live", "fallback", "simulated"]
@@ -26,16 +30,16 @@ class AttachmentInput(BaseModel):
     mime_type: str = Field(..., min_length=3, max_length=120)
     role: AttachmentRole = "other"
     content_b64: str | None = None
-    text_content: str | None = None
+    text_content: str | None = Field(None, max_length=MAX_TEXT)
     size_bytes: int | None = None
 
 
 class LineItemInput(BaseModel):
     """Structured commercial invoice, packing list, or repair quote line item."""
 
-    sku: str = ""
-    description: str = Field(..., min_length=1)
-    hs_code: str = ""
+    sku: str = Field("", max_length=300)
+    description: str = Field(..., min_length=1, max_length=300)
+    hs_code: str = Field("", max_length=300)
     quantity: float = Field(..., gt=0)
     unit_price_usd: float = Field(..., ge=0)
     declared_total_usd: float = Field(..., ge=0)
@@ -44,36 +48,36 @@ class LineItemInput(BaseModel):
 class ShipmentAuditInput(BaseModel):
     """Workflow 1: Pre-Shipment & Customs Gate input payload."""
 
-    case_ref: str = ""
-    supplier_name: str = Field(..., min_length=2)
-    supplier_domain: str = ""
-    origin_country: str = Field(..., min_length=2)
-    origin_port: str = Field(..., min_length=2)
-    destination_port: str = Field(..., min_length=2)
-    shipment_date: str = Field(..., min_length=4)
+    case_ref: str = Field("", max_length=300)
+    supplier_name: str = Field(..., min_length=2, max_length=300)
+    supplier_domain: str = Field("", max_length=300)
+    origin_country: str = Field(..., min_length=2, max_length=300)
+    origin_port: str = Field(..., min_length=2, max_length=300)
+    destination_port: str = Field(..., min_length=2, max_length=300)
+    shipment_date: str = Field(..., min_length=4, max_length=300)
     declared_value_usd: float = Field(..., ge=0)
-    currency: str = "USD"
-    invoice_text: str = ""
-    line_items: list[LineItemInput] = Field(default_factory=list)
-    attachments: list[AttachmentInput] = Field(default_factory=list)
+    currency: str = Field("USD", max_length=10)
+    invoice_text: str = Field("", max_length=MAX_TEXT)
+    line_items: list[LineItemInput] = Field(default_factory=list, max_length=MAX_LINE_ITEMS)
+    attachments: list[AttachmentInput] = Field(default_factory=list, max_length=MAX_ATTACHMENTS)
     encrypt_vault: bool = True
 
 
 class ClaimAuditInput(BaseModel):
     """Workflow 2: Post-Delivery Cargo & Damage Claim Gate input payload."""
 
-    case_ref: str = ""
-    claimant_name: str = Field(..., min_length=2)
-    vendor_name: str = ""
-    policy_number: str = Field(..., min_length=2)
-    incident_date: str = Field(..., min_length=4)
-    incident_location: str = Field(..., min_length=2)
-    claimed_cause: str = Field(..., min_length=2)
+    case_ref: str = Field("", max_length=300)
+    claimant_name: str = Field(..., min_length=2, max_length=300)
+    vendor_name: str = Field("", max_length=300)
+    policy_number: str = Field(..., min_length=2, max_length=300)
+    incident_date: str = Field(..., min_length=4, max_length=300)
+    incident_location: str = Field(..., min_length=2, max_length=300)
+    claimed_cause: str = Field(..., min_length=2, max_length=2000)
     claimed_amount_usd: float = Field(..., ge=0)
-    claim_narrative: str = ""
-    repair_invoice_text: str = ""
-    line_items: list[LineItemInput] = Field(default_factory=list)
-    attachments: list[AttachmentInput] = Field(default_factory=list)
+    claim_narrative: str = Field("", max_length=MAX_TEXT)
+    repair_invoice_text: str = Field("", max_length=MAX_TEXT)
+    line_items: list[LineItemInput] = Field(default_factory=list, max_length=MAX_LINE_ITEMS)
+    attachments: list[AttachmentInput] = Field(default_factory=list, max_length=MAX_ATTACHMENTS)
     encrypt_vault: bool = True
 
 

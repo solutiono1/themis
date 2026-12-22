@@ -8,6 +8,7 @@ Modes (THEMIS_PAYMENTS_MODE):
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import hashlib
 import json
@@ -144,7 +145,9 @@ class PaymentGate:
             payment = await self._verify_x402(payload, workflow, path)
 
         now = datetime.now(timezone.utc).isoformat()
-        if not self.store.reserve_payment(payment.payment_id, workflow, now):
+        if not await asyncio.to_thread(
+            self.store.reserve_payment, payment.payment_id, workflow, now
+        ):
             raise PaymentRejected("This payment has already been used")
         return payment
 
@@ -171,7 +174,7 @@ class PaymentGate:
                     "The payment could not be confirmed. Check your wallet before paying again."
                 )
 
-        self.store.complete_payment(payment.payment_id, transaction)
+        await asyncio.to_thread(self.store.complete_payment, payment.payment_id, transaction)
         settled = self.mode == "x402"
         return {
             "protocol": "x402-v1",

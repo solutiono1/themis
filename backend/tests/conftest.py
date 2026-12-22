@@ -26,6 +26,17 @@ LIVE_SETTINGS = (
 )
 
 
+@pytest.fixture(autouse=True)
+def no_rate_limits(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests share one client address, so only the limit tests set real limits."""
+    for attr in (
+        "themis_requests_per_minute",
+        "themis_audits_per_minute",
+        "themis_total_audits_per_hour",
+    ):
+        monkeypatch.setattr(settings, attr, 1_000_000)
+
+
 @pytest.fixture
 def api(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     """Return an isolated client plus the store and signing service behind it."""

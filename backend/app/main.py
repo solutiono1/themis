@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 import json
 from typing import Any
 
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -16,6 +17,7 @@ from app.config import settings
 from app.engine.batch import screen_manifest_csv
 from app.engine.demos import DEMO_SCENARIOS, get_demo_scenario
 from app.engine.orchestrator import ThemisOrchestrator
+from app.limits import LimitsMiddleware
 from app.models.schemas import (
     CaseSummary,
     ClaimAuditInput,
@@ -46,6 +48,8 @@ _allowed_origins = [
     if origin.strip()
 ]
 
+# Added before CORS so that 413 and 429 answers still carry CORS headers
+app.add_middleware(LimitsMiddleware, settings=settings)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
@@ -126,11 +130,11 @@ async def audit_claim(
 
 
 class BatchCsvRequest(BaseModel):
-    csv_text: str
+    csv_text: str = Field(..., max_length=1_000_000)
 
 
 @app.post("/api/v1/audit/batch-csv")
-async def audit_batch_csv(
+def audit_batch_csv(
     req: BatchCsvRequest,
     _ws: str = Depends(resolve_workspace),
 ) -> dict[str, Any]:
@@ -142,7 +146,7 @@ async def audit_batch_csv(
 
 
 @app.get("/api/v1/cases", response_model=list[CaseSummary])
-async def list_cases(
+def list_cases(
     limit: int = 50,
     ws: str = Depends(resolve_workspace),
 ) -> list[dict[str, Any]]:
@@ -151,7 +155,7 @@ async def list_cases(
 
 
 @app.get("/api/v1/cases/{case_id}")
-async def get_case(
+def get_case(
     case_id: str,
     ws: str = Depends(resolve_workspace),
 ) -> dict[str, Any]:
@@ -163,7 +167,7 @@ async def get_case(
 
 
 @app.delete("/api/v1/cases/{case_id}")
-async def delete_case(
+def delete_case(
     case_id: str,
     ws: str = Depends(resolve_workspace),
 ) -> dict[str, Any]:
@@ -175,7 +179,7 @@ async def delete_case(
 
 
 @app.post("/api/v1/verify", response_model=VerifyResponse)
-async def verify_dossier(req: VerifyRequest) -> dict[str, Any]:
+def verify_dossier(req: VerifyRequest) -> dict[str, Any]:
     """Verify SHA-256 digest and hybrid Ed25519 + NIST ML-DSA-65 dossier signature."""
     return _pqc_service.verify_dossier(req.dossier)
 
@@ -226,7 +230,7 @@ async def _run_metered(
         else:
             result = await _orchestrator.run_claim_audit(payload, workspace_id=ws)
     except Exception as exc:
-        gate.release(payment)
+        await asyncio.to_thread(gate.release, payment)
         if isinstance(exc, ValueError):
             raise HTTPException(status_code=400, detail=str(exc)) from exc
         raise
@@ -235,10 +239,10 @@ async def _run_metered(
     try:
         receipt = await gate.settle(payment)
     except PaymentRejected as exc:
-        _case_store.delete_case(case_id, workspace_id=ws)
+        await asyncio.to_thread(_case_store.delete_case, case_id, ws)
         return _payment_required(gate, path, workflow, str(exc))
     except SettlementUnknown as exc:
-        _case_store.delete_case(case_id, workspace_id=ws)
+        await asyncio.to_thread(_case_store.delete_case, case_id, ws)
         raise HTTPException(status_code=502, detail=str(exc)) from exc
 
     result["payment_receipt"] = receipt
