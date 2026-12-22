@@ -16,6 +16,12 @@ class Settings(BaseSettings):
         "http://localhost:3001,http://127.0.0.1:3001"
     )
 
+    cors_origin_regex: str = r"https://themis-[a-z0-9-]+\.vercel\.app"
+
+    # Supabase Auth: used to check access tokens from signed-in users
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+
     # Live Bittensor Subnet Config
     saygm_api_key: str = ""
     saygm_base_url: str = "https://api.saygm.com/v1"

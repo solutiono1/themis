@@ -7,10 +7,11 @@ import json
 from typing import Any
 
 from pydantic import BaseModel
-from fastapi import FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.auth import resolve_workspace
 from app.config import settings
 from app.engine.batch import screen_manifest_csv
 from app.engine.demos import DEMO_SCENARIOS, get_demo_scenario
@@ -31,7 +32,7 @@ from app.payments.x402 import (
     SettlementUnknown,
 )
 from app.pqc.service import PQCService
-from app.storage.store import CaseStore, sanitize_workspace_id
+from app.storage.store import CaseStore
 
 app = FastAPI(
     title="Themis Verification Engine",
@@ -48,10 +49,10 @@ _allowed_origins = [
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_allowed_origins,
-    allow_origin_regex=r"https://.*\.vercel\.app",
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_origin_regex=settings.cors_origin_regex or None,
+    allow_methods=["GET", "POST", "DELETE"],
+    allow_headers=["Authorization", "Content-Type", "X-Themis-Workspace", "X-PAYMENT"],
+    expose_headers=["X-Themis-Workspace"],
 )
 
 _pqc_service = PQCService()
@@ -91,10 +92,9 @@ async def list_demos() -> dict[str, Any]:
 @app.post("/api/v1/demos/{scenario_id}/run")
 async def run_demo(
     scenario_id: str,
-    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+    ws: str = Depends(resolve_workspace),
 ) -> dict[str, Any]:
     """Execute one of the built-in realistic demo scenarios end-to-end."""
-    ws = sanitize_workspace_id(x_themis_workspace)
     scenario = get_demo_scenario(scenario_id)
     if not scenario:
         raise HTTPException(status_code=404, detail=f"Demo scenario '{scenario_id}' not found")
@@ -110,10 +110,9 @@ async def run_demo(
 @app.post("/api/v1/audit/shipment")
 async def audit_shipment(
     payload: ShipmentAuditInput,
-    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+    ws: str = Depends(resolve_workspace),
 ) -> dict[str, Any]:
     """Run Workflow 1: Pre-Shipment & Customs Gate across Bittensor subnets + PQC seal."""
-    ws = sanitize_workspace_id(x_themis_workspace)
     try:
         return await _orchestrator.run_shipment_audit(payload, workspace_id=ws)
     except ValueError as exc:
@@ -123,10 +122,9 @@ async def audit_shipment(
 @app.post("/api/v1/audit/claim")
 async def audit_claim(
     payload: ClaimAuditInput,
-    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+    ws: str = Depends(resolve_workspace),
 ) -> dict[str, Any]:
     """Run Workflow 2: Cargo & Damage Claim Adjudication across Bittensor subnets + PQC seal."""
-    ws = sanitize_workspace_id(x_themis_workspace)
     try:
         return await _orchestrator.run_claim_audit(payload, workspace_id=ws)
     except ValueError as exc:
@@ -140,10 +138,9 @@ class BatchCsvRequest(BaseModel):
 @app.post("/api/v1/audit/batch-csv")
 async def audit_batch_csv(
     req: BatchCsvRequest,
-    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+    _ws: str = Depends(resolve_workspace),
 ) -> dict[str, Any]:
     """Screen up to 100 vessel manifest rows from CSV for HS, domain, value & corridor risk."""
-    _ = sanitize_workspace_id(x_themis_workspace)
     try:
         return screen_manifest_csv(req.csv_text)
     except ValueError as exc:
@@ -153,20 +150,18 @@ async def audit_batch_csv(
 @app.get("/api/v1/cases", response_model=list[CaseSummary])
 async def list_cases(
     limit: int = 50,
-    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+    ws: str = Depends(resolve_workspace),
 ) -> list[dict[str, Any]]:
     """Return recent PQ-sealed dossiers scoped to the caller's workspace."""
-    ws = sanitize_workspace_id(x_themis_workspace)
     return _case_store.list_cases(limit=min(max(limit, 1), 200), workspace_id=ws)
 
 
 @app.get("/api/v1/cases/{case_id}")
 async def get_case(
     case_id: str,
-    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+    ws: str = Depends(resolve_workspace),
 ) -> dict[str, Any]:
     """Fetch a stored PQ-signed dossier and optional ML-KEM vault scoped to workspace."""
-    ws = sanitize_workspace_id(x_themis_workspace)
     record = _case_store.get_case(case_id, workspace_id=ws)
     if not record:
         raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found")
@@ -176,10 +171,9 @@ async def get_case(
 @app.delete("/api/v1/cases/{case_id}")
 async def delete_case(
     case_id: str,
-    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+    ws: str = Depends(resolve_workspace),
 ) -> dict[str, Any]:
     """Permanently delete a stored case dossier and associated media fingerprints."""
-    ws = sanitize_workspace_id(x_themis_workspace)
     deleted = _case_store.delete_case(case_id, workspace_id=ws)
     if not deleted:
         raise HTTPException(status_code=404, detail=f"Case '{case_id}' not found")
@@ -255,7 +249,10 @@ async def _run_metered(
 
     result["payment_receipt"] = receipt
     encoded = base64.b64encode(json.dumps(receipt).encode("utf-8")).decode("ascii")
-    return JSONResponse(content=result, headers={"X-PAYMENT-RESPONSE": encoded})
+    return JSONResponse(
+        content=result,
+        headers={"X-PAYMENT-RESPONSE": encoded, "X-Themis-Workspace": ws},
+    )
 
 
 def _payment_required(gate: PaymentGate, path: str, workflow: str, error: str) -> JSONResponse:
@@ -270,10 +267,9 @@ def _payment_required(gate: PaymentGate, path: str, workflow: str, error: str) -
 async def metered_audit_shipment(
     payload: ShipmentAuditInput,
     x_payment: str | None = Header(default=None, alias="X-PAYMENT"),
-    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+    ws: str = Depends(resolve_workspace),
 ) -> Any:
     """Metered Pre-Shipment Gate (HTTP 402)."""
-    ws = sanitize_workspace_id(x_themis_workspace)
     return await _run_metered(
         "shipment_audit", payload, "/api/v1/metered/audit/shipment", x_payment, ws
     )
@@ -283,10 +279,9 @@ async def metered_audit_shipment(
 async def metered_audit_claim(
     payload: ClaimAuditInput,
     x_payment: str | None = Header(default=None, alias="X-PAYMENT"),
-    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+    ws: str = Depends(resolve_workspace),
 ) -> Any:
     """Metered Cargo Claim Gate (HTTP 402)."""
-    ws = sanitize_workspace_id(x_themis_workspace)
     return await _run_metered(
         "claim_audit", payload, "/api/v1/metered/audit/claim", x_payment, ws
     )
