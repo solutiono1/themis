@@ -1,5 +1,6 @@
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { ml_dsa65 } from "@noble/post-quantum/ml-dsa.js";
+import { canonicalJson } from "./canonicalJson";
 import type { VerifyResponse } from "./types";
 
 /**
@@ -20,33 +21,9 @@ function decodeBase64(b64: string): Uint8Array {
   return bytes;
 }
 
-function normalizeForJcs(value: unknown): unknown {
-  if (Array.isArray(value)) {
-    return value.map(normalizeForJcs);
-  }
-  if (value !== null && typeof value === "object") {
-    const obj = value as Record<string, unknown>;
-    const sorted: Record<string, unknown> = {};
-    for (const key of Object.keys(obj).sort()) {
-      const v = obj[key];
-      if (v !== undefined) {
-        sorted[key] = normalizeForJcs(v);
-      }
-    }
-    return sorted;
-  }
-  return value;
-}
-
 export function canonicalizePayloadBytes(dossier: Record<string, unknown>): Uint8Array {
-  const body: Record<string, unknown> = {};
-  for (const [k, v] of Object.entries(dossier)) {
-    if (k !== "signature") {
-      body[k] = v;
-    }
-  }
-  const canonicalJson = JSON.stringify(normalizeForJcs(body));
-  return new TextEncoder().encode(canonicalJson);
+  const body = Object.fromEntries(Object.entries(dossier).filter(([key]) => key !== "signature"));
+  return new TextEncoder().encode(canonicalJson(body));
 }
 
 async function sha256Hex(bytes: Uint8Array): Promise<string> {
@@ -81,7 +58,20 @@ export async function verifyDossierClientSide(
     };
   }
 
-  const canonicalBytes = canonicalizePayloadBytes(dossier);
+  let canonicalBytes: Uint8Array;
+  try {
+    canonicalBytes = canonicalizePayloadBytes(dossier);
+  } catch (err) {
+    return {
+      valid: false,
+      sha256_match: false,
+      ed25519_valid: false,
+      ml_dsa_65_valid: false,
+      key_trusted: false,
+      computed_sha256: null,
+      errors: [err instanceof Error ? err.message : String(err)],
+    };
+  }
   const computedSha256 = await sha256Hex(canonicalBytes);
   const claimedSha256 = String(sig.payload_sha256 ?? "");
   const sha256Match = computedSha256 === claimedSha256;

@@ -289,7 +289,7 @@ class ThemisOrchestrator:
         simulated_count = sum(1 for r in results if r.mode == "simulated")
 
         anchor = next((r.findings for r in results if r.subnet_id == "SN19"), {})
-        case_id = f"THM-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:6].upper()}"
+        case_id = f"THM-{datetime.now(timezone.utc).strftime('%Y%m%d')}-{uuid.uuid4().hex[:12].upper()}"
         created_at = datetime.now(timezone.utc).isoformat()
 
         telemetry = CostTelemetry(

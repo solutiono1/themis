@@ -8,7 +8,8 @@ import json
 from typing import Any
 
 from pydantic import BaseModel, Field
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
@@ -62,6 +63,13 @@ app.add_middleware(
 _pqc_service = PQCService()
 _case_store = CaseStore(database_url=settings.database_url or None)
 _orchestrator = ThemisOrchestrator(pqc=_pqc_service, store=_case_store)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_input(_: Request, exc: RequestValidationError) -> JSONResponse:
+    """Say which field is wrong without echoing its value, which can be private or not valid JSON."""
+    errors = [{"loc": e["loc"], "msg": e["msg"], "type": e["type"]} for e in exc.errors()]
+    return JSONResponse(status_code=422, content={"detail": errors})
 
 
 @app.get("/health")
