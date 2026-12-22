@@ -6,11 +6,13 @@ import base64
 import json
 from typing import Any
 
+from pydantic import BaseModel
 from fastapi import FastAPI, Header, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
+from app.engine.batch import screen_manifest_csv
 from app.engine.demos import DEMO_SCENARIOS, get_demo_scenario
 from app.engine.orchestrator import ThemisOrchestrator
 from app.models.schemas import (
@@ -120,6 +122,23 @@ async def audit_claim(
     ws = sanitize_workspace_id(x_themis_workspace)
     try:
         return await _orchestrator.run_claim_audit(payload, workspace_id=ws)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+class BatchCsvRequest(BaseModel):
+    csv_text: str
+
+
+@app.post("/api/v1/audit/batch-csv")
+async def audit_batch_csv(
+    req: BatchCsvRequest,
+    x_themis_workspace: str | None = Header(default=None, alias="X-Themis-Workspace"),
+) -> dict[str, Any]:
+    """Screen up to 100 vessel manifest rows from CSV for HS, domain, value & corridor risk."""
+    _ = sanitize_workspace_id(x_themis_workspace)
+    try:
+        return screen_manifest_csv(req.csv_text)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 

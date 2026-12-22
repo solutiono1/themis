@@ -12,10 +12,28 @@ export const API_BASE =
   process.env.NEXT_PUBLIC_THEMIS_API_URL?.replace(/\/$/, "") || "http://127.0.0.1:8000";
 
 const WORKSPACE_STORAGE_KEY = "themis_workspace_id";
+const AUTH_WORKSPACE_KEY = "themis_auth_workspace_id";
+
+export function setAuthUserWorkspace(userId: string | null): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (userId) {
+      const compact = userId.replace(/[^A-Za-z0-9]/g, "").slice(0, 28);
+      window.localStorage.setItem(AUTH_WORKSPACE_KEY, `usr_${compact}`);
+    } else {
+      window.localStorage.removeItem(AUTH_WORKSPACE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
 
 export function getWorkspaceId(): string {
   if (typeof window === "undefined") return "default";
   try {
+    const authWs = window.localStorage.getItem(AUTH_WORKSPACE_KEY);
+    if (authWs) return authWs;
+
     let existing = window.localStorage.getItem(WORKSPACE_STORAGE_KEY);
     if (!existing) {
       const rand =
@@ -102,5 +120,38 @@ export function verifyOnServer(dossier: Record<string, unknown>): Promise<Verify
   return requestJson<VerifyResponse>("/api/v1/verify", {
     method: "POST",
     body: JSON.stringify({ dossier }),
+  });
+}
+
+export interface BatchManifestRow {
+  row_number: number;
+  case_ref: string;
+  supplier_name: string;
+  supplier_domain: string;
+  origin_country: string;
+  origin_port: string;
+  destination_port: string;
+  hs_code: string;
+  description: string;
+  declared_value_usd: number;
+  risk_score: number;
+  verdict: "APPROVE" | "HOLD_FOR_REVIEW" | "REJECT" | "ESCALATE_SIU";
+  flags: string[];
+}
+
+export interface BatchManifestResult {
+  total_rows: number;
+  reject_count: number;
+  hold_count: number;
+  approve_count: number;
+  total_exposure_usd: number;
+  flagged_exposure_usd: number;
+  rows: BatchManifestRow[];
+}
+
+export function screenBatchCsv(csvText: string): Promise<BatchManifestResult> {
+  return requestJson<BatchManifestResult>("/api/v1/audit/batch-csv", {
+    method: "POST",
+    body: JSON.stringify({ csv_text: csvText }),
   });
 }
